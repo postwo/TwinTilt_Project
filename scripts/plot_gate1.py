@@ -245,24 +245,45 @@ LEARNING_LABELS = {0: ((10, -30), "left"), 1: ((-8, 8), "right"), 2: ((8, 0), "l
 
 
 def plot_learning(runs: list[Run], out: Path) -> None:
-    """학습 중 1단계 최근 100판 성공률. 점: 2단계로 올라간 스텝."""
+    """학습 중 1단계 최근 100판 성공률. 점: 2단계로 올라간 스텝.
+
+    성공률은 롤아웃마다(2,048스텝) 기록하고 승급은 그 사이에도 일어나서, 승급 순간의
+    값은 기록에 없다. 마지막 기록이 기준 아래면(승급 직전에 기준을 넘음) 점을 기준선에 찍고
+    마지막 기록과 점선으로 잇는다.
+    """
+    promote = runs[0].config["curriculum"]["promote_success_rate"] * 100
+    # 이 스텝 전에는 시간 초과로 끝난 판이 없어 성공한 판만 집계된다
+    no_timeout = max(
+        r.config["env"]["episode"]["max_steps"] * r.config["ppo"]["n_envs"]
+        for r in runs
+    )
     fig, ax = plt.subplots(figsize=(8, 4))
+    ax.axvspan(0, no_timeout / 1000, color="#f0f0f0", lw=0, zorder=0)
     for run in runs:
         scalars = load_scalars(run.path)
         level = scalars.get(Tags.CURRICULUM_LEVEL)
         passed = level[level[:, 1] >= 1, 0]
         rate = scalars.get(Tags.CURRICULUM_LEVEL_SUCCESS_RATE)
         if len(passed):
-            rate = rate[rate[:, 0] < passed[0]]
+            rate = rate[rate[:, 0] < passed[0]]  # 승급 뒤 값은 2단계의 성공률이다
         if not len(rate):
             continue
         ax.plot(rate[:, 0] / 1000, rate[:, 1] * 100, color=color(run.seed), lw=2)
         if len(passed):
-            point = (passed[0] / 1000, rate[-1, 1] * 100)
+            last = rate[-1, 1] * 100
+            point = (passed[0] / 1000, max(last, promote))
+            if last < promote:
+                ax.plot(
+                    [rate[-1, 0] / 1000, point[0]],
+                    [last, point[1]],
+                    color=color(run.seed),
+                    lw=1.2,
+                    ls=":",
+                )
             ax.scatter(
                 *point, s=60, color=color(run.seed), edgecolor="white", lw=2, zorder=3
             )
-            offset, ha = LEARNING_LABELS.get(run.seed, ((8, 0), "left"))
+            offset, ha = LEARNING_LABELS.get(run.seed, ((8, 8), "left"))
             ax.annotate(
                 f"시드 {run.seed}: {passed[0] / 1000:.0f}k 스텝에 2단계로",
                 point,
@@ -272,8 +293,7 @@ def plot_learning(runs: list[Run], out: Path) -> None:
                 fontsize=10,
                 ha=ha,
             )
-    promote = runs[0].config["curriculum"]["promote_success_rate"] * 100
-    ax.axhline(promote, color=TEXT, lw=1.2, ls="--")
+    ax.axhline(promote, color=TEXT, lw=1.2, ls="--", zorder=1)
     ax.text(
         ax.get_xlim()[1] * 0.78,
         promote - 2,
@@ -282,6 +302,18 @@ def plot_learning(runs: list[Run], out: Path) -> None:
         ha="center",
         color=TEXT,
         fontsize=10,
+    )
+    ax.text(
+        no_timeout / 1000 + 3,
+        4,
+        f"음영: 처음 {no_timeout / 1000:.1f}k 스텝은 시간 초과로 끝난 판이 아직 없어 "
+        "성공한 판만 집계된다 (100%로 보임)\n"
+        "점: 승급한 스텝. 성공률은 2,048스텝마다 기록해, 마지막 기록이 기준 아래면 "
+        "기준선에 찍는다 (점선)",
+        va="bottom",
+        ha="left",
+        color=MUTED,
+        fontsize=9,
     )
     ax.set_xlabel("환경 스텝 [천]")
     ax.set_ylabel("1단계 최근 100판 성공률 [%]")
