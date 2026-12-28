@@ -1,0 +1,23 @@
+# 대시보드 라이브 트윈 화면의 실물 시작 버튼이 쓰는 값 (dashboard/server/realApi.js).
+# 관문 3 실물 시험과 같은 정책, 같은 인자다 (docs/tests/gate3.md 2절, 7절).
+
+# 저장소 기준 경로
+program: build/core/apps/run_real
+plate_program: build/core/apps/plate_ctl
+
+# 초기 자세로 갈 때의 속도 [%] (plate_ctl start --vel). 팔 하나씩 움직인다
+home_vel_percent: 5
+# 판을 드는 높이 [mm]. 수평 보정(아래 args)은 이 높이에서 쟀으므로 따로 바꾸지 않는다
+lift_mm: 50
+
+# run_real go에 그대로 넘긴다. 뜻은 core/apps/run_real.cpp 맨 위에 있다
+args: [--action-scale, "0.45", --level-pitch-deg, "1.2", --level-roll-deg, "1.6", --video]
+
+# 정책 파일이 sha256과 다르면 시작하지 않는다. runs/는 git에 없으므로 파일이 없으면 그 버튼은 꺼진다
+policies:
+  ppo:
+    path: runs/ppo/env-v3/ppo-curriculum-ab01-dr_s1/checkpoints/best.onnx
+    sha256: 2e069e2c2c5a9fb4e6f5e13928eb8e1d1cd7e13fe53663b8c52194c390ebc00f
+  mappo:
+    path: runs/mappo/env-v3/mappo-curriculum-dr_s0/checkpoints/best.onnx
+    sha256: e98bb7d7aca43b91f51e7b9129069fa71acf70d22276a3a0a6b136cd8bb9ff2d

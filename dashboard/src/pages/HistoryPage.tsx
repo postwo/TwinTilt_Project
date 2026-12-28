@@ -21,7 +21,7 @@ export function HistoryPage({ data, error }: { data: HistoryData | null; error: 
         <div className="title-row">
           <div className="stack">
             <h1>강화학습 기록</h1>
-            <p className="muted">학습 실행마다 성공률, 에피소드 길이, 평가 결과, 설정 변경을 모아 봅니다.</p>
+            <p className="muted">학습 실행마다 성공률, 에피소드 길이, 평가 결과, 설정 변경을 모아 봅니다. 새 학습은 시뮬레이션 화면에서 시작합니다.</p>
           </div>
           {data && <span className="data-badge">TensorBoard 기록 · {dateTime(data.generatedAt)} 갱신</span>}
         </div>

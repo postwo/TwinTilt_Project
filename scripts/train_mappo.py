@@ -42,6 +42,7 @@ STAGES = (1, 2, 3)
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", default=REPO_ROOT / "configs" / "mappo.yaml")
+    parser.add_argument("--reward", default=REWARD_YAML, help="보상 계수 yaml")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--exp-id", required=True)
     group = parser.add_mutually_exclusive_group()
@@ -82,7 +83,7 @@ def main() -> None:
     if args.total_steps is not None:
         config = dataclasses.replace(config, total_steps=args.total_steps)
     env_config = load_env_config(ENV_YAML)
-    reward_config = load_reward_config(REWARD_YAML)
+    reward_config = load_reward_config(args.reward)
     randomize = (
         None if args.randomize is None else load_randomize_config(args.randomize)
     )

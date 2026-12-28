@@ -1,252 +1,405 @@
-# TwinTilt
+<div align="center">
 
-FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽·오른쪽 손잡이를 하나씩 단단히 잡고 함께 움직여 X축과 Y축 기울기를 만들며, 두 팔이 협동해 공을 출발점에서 출구까지 굴려 보내는 **양팔 협동 강화학습** 프로젝트입니다. 제어 정책은 MuJoCo 시뮬레이션에서 학습한 뒤 실제 로봇에 옮기며(Sim2Real), **단일 정책(PPO)** 과 **멀티에이전트 협동 정책(MAPPO)** 의 성능을 같은 조건에서 비교합니다.
+# TwinTilt · 양팔 협동 강화학습 미로판 로봇
 
-| 항목 | 내용 |
-| --- | --- |
-| 목표 | 시뮬레이션 성공률 90% 이상, 실제 로봇 성공률 70% 이상 |
-| 핵심 결과물 | PPO와 MAPPO 비교 분석, 실제 FR5 두 대 데모 영상, MuJoCo 환경·학습 코드 |
-| 장비 | FR5 2대, DH Robotics PGEA-100-40-O 그리퍼 2개, 미로판(왼쪽·오른쪽 변에 손잡이 2개, 3.7×3.7cm·높이 1cm. 받침 없이 두 팔이 손잡이를 단단히 물고 듦), 판 아래 설치한 OpenCR 보드(IMU로 판 기울기 측정), 탁구공(지름 40mm, 2.7g), 천장 뎁스카메라, 측면 웹캠, GPU PC |
-| 언어 | **C++17 (주 언어)**. 다른 언어가 더 효율적인 부분(강화학습 학습·분석)은 Python |
-| 소프트웨어 | MuJoCo, Gymnasium, PettingZoo, Stable-Baselines3, PyTorch, OpenCV, Eigen, ONNX Runtime, FR5 SDK |
-| 기간·인원 | **2026.12.9 ~ 2026.12.31** (23일), 2명 |
+</div>
 
-![미로판 실물 사진(실측 벽 길이)](docs/maze_board.jpg)
+**프로젝트 기간 · 2026년 12월 9일 ~ 2026년 12월 31일** (2명)
 
-## 결과
+> **두 로봇팔이 미로판을 함께 들고 기울여, 공을 출구까지 굴려 보냅니다.**
 
-MuJoCo에서만 학습한 정책을 실물에서 추가 학습 없이 실행해, **PPO와 MAPPO 모두 100회 중 100회** 출구에 도달했습니다 (2026.12.26, 기준 70%).
+FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡이를 하나씩 잡고, 함께 움직여 X축과 Y축 기울기를 만듭니다. 제어 정책은 MuJoCo 시뮬레이션에서 학습한 뒤 추가 학습 없이 실제 로봇에서 실행하며(Sim2Real), **단일 정책(PPO)** 과 **멀티에이전트 협동 정책(MAPPO)** 을 같은 조건에서 비교합니다.
 
-| 실물 100회 | PPO (시드 1) | MAPPO (시드 0) |
-| --- | --- | --- |
-| 성공 | **100/100** | **100/100** |
-| 도달 시간 평균 | 10.93초 | 10.46초 |
-| 목표 기울기 변화량 | 7.11 °/s | 5.76 °/s |
+<table>
+<thead>
+<tr><th align="center">PPO · 단일 정책</th><th align="center">MAPPO · 멀티에이전트</th></tr>
+</thead>
+<tbody><tr><td align="center"><a href="https://youtu.be/iGNdJm7RfVk"><img src="https://img.youtube.com/vi/iGNdJm7RfVk/maxresdefault.jpg" alt="PPO 실물 시연 영상" width="100%" /></a></td><td align="center"><a href="https://youtu.be/vB1hF7dSvxk"><img src="https://img.youtube.com/vi/vB1hF7dSvxk/maxresdefault.jpg" alt="MAPPO 실물 시연 영상" width="100%" /></a></td></tr></tbody>
+<tbody><tr><td align="center"><a href="https://youtu.be/iGNdJm7RfVk">▶ PPO 시연 영상</a></td><td align="center"><a href="https://youtu.be/vB1hF7dSvxk">▶ MAPPO 시연 영상</a></td></tr></tbody>
+</table>
 
-![실물 100회의 도달 시간 분포, 목표 기울기 변화량, 시작 roll](analysis/figures/gate3_real.png)
+<table>
+<thead>
+<tr><th align="center">미로판 실물</th><th align="center">MuJoCo 모델</th><th align="center">학습한 정책 (관문 1)</th></tr>
+</thead>
+<tbody><tr><td align="center"><img src="docs/maze_board.jpg" alt="미로판 실물" width="100%" /></td><td align="center"><img src="docs/maze_sim_tilted.png" alt="기울인 MuJoCo 미로판" width="100%" /></td><td align="center"><img src="analysis/figures/gate1_episode.gif" alt="시뮬레이션 주행" width="100%" /></td></tr></tbody>
+</table>
 
-| 시뮬레이션 성공률 (시드 6개 평균, 랜덤화 켬) | PPO | MAPPO |
-| --- | --- | --- |
-| 실제 미로 | 100% | 100% |
-| 처음 보는 무작위 미로 | 97.0% | 96.0% |
+---
 
-읽을 때 주의할 점:
+<details>
+<summary><strong>프로젝트 목차</strong></summary>
 
-- 실물은 미로 하나, 출발 위치 하나에서 정책마다 시드 하나로 시험했습니다. 알고리즘 일반의 비교가 아닙니다
-- MAPPO는 손실을 두 팔로 평균 내서 행동 평균 감점이 PPO의 약 2배로 걸립니다. 판 움직임 차이를 방식의 효과라고만 말할 수 없습니다
-- 실물 시험에서 그리퍼 안 판 밀림(roll)이 PPO 묶음에서 더 빨랐습니다
-- 시뮬레이션에서 직접 조정한 PID 경로 추종 제어기도 이 과제를 풀었습니다(처음 보는 미로 100%). 강화학습 정책이 나았던 점은 도달 속도입니다. PID 코드는 아직 저장소에 없고, 실물에서는 시험하지 않았습니다
+- [1. 프로젝트 개요](#1-프로젝트-개요)
+- [2. 팀 구성 및 역할](#2-팀-구성-및-역할)
+- [3. 운영 시나리오](#3-운영-시나리오)
+- [4. 목표와 평가 지표](#4-목표와-평가-지표)
+- [5. 시스템 아키텍처](#5-시스템-아키텍처)
+- [6. 하드웨어 구성](#6-하드웨어-구성)
+- [7. 강화학습 설계](#7-강화학습-설계)
+- [8. 핵심 기술과 문제 해결](#8-핵심-기술과-문제-해결)
+- [9. 관제 대시보드](#9-관제-대시보드)
+- [10. 측정 결과](#10-측정-결과)
+- [11. 현재 한계와 확장 목표](#11-현재-한계와-확장-목표)
+- [12. 타임라인](#12-타임라인)
+- [13. 소스 구성](#13-소스-구성)
+- [14. 프로젝트 기술 스택](#14-프로젝트-기술-스택)
+- [15. 설치와 실행](#15-설치와-실행)
+- [16. 문서](#16-문서)
 
-자세한 조건과 값: [관문 3 실물 시험](docs/tests/gate3.md), [비교 분석 노트북](analysis/analysis.ipynb)
+</details>
 
-## 작동 흐름
+## 1. 프로젝트 개요
 
-공이 출발 칸에서 출구 구멍(Ø42mm)에 60초 안에 들어가면 성공입니다. 어느 한 팔만으로는 공을 출구까지 보낼 수 없습니다.
+### 기획 배경
 
-| 단계 | 내용 |
-| --- | --- |
-| 1 준비 | 두 팔이 시작 자세로 이동해 각자 맡은 손잡이 블록을 잡고, 판을 수평으로 맞춤 |
-| 2 공 배치 | 사람이 공을 출발 칸에 놓고 시작 신호를 줌 |
-| 3 인식 | 천장 뎁스카메라가 공을 추적. ArUco 마커 4개로 영상 좌표를 판 좌표로 바꾸고 칼만 필터로 위치·속도 추정 |
-| 4 판단 | 정책이 공 상태, 판 기울기, 출구까지의 경로 거리를 보고 두 팔의 손잡이 높이·손목 회전 변화량(4개 값, 각각 -1~1)을 정함 |
-| 5 실행 | 이 값을 축별 기울기 변화량 Δθ(±1°)로 합치고, IK 제어기가 손잡이 높이·손목 각도로 바꿔 두 팔을 동시에 움직임. 3~5단계를 20Hz로 반복 |
-| 6 종료 | 출구 도달 시 성공, 60초 경과 시 실패로 기록 |
-| 7 복귀 | 판을 수평으로 되돌리고 결과를 저장한 뒤 다음 시도 준비 |
+크거나 긴 물체는 팔 하나로 다루기 어렵고, 두 팔이 하나의 물체를 함께 잡으면 한쪽의 움직임이 곧바로 다른 쪽에 영향을 줍니다. TwinTilt는 이 협동 제어 문제를 **미로판 위의 공 굴리기**로 좁혀, 결과가 성공과 실패로 분명하게 드러나도록 만든 프로젝트입니다.
 
-**안전**: 기울기는 소프트웨어 ±15° 제한으로 막고, 두 팔이 단단한 판을 함께 잡으므로 손목 힘 한계를 넘으면 멈춥니다. 공을 0.5초 이상 놓치면 판을 수평으로 멈추고, 그리퍼 이탈·통신 끊김 시 두 팔을 즉시 정지합니다. 실제 로봇 실행 중에는 항상 비상정지 버튼을 대기합니다.
+### 문제 정의
 
-## 강화학습 설계
+- **한 팔로는 풀 수 없다** : 판의 두 축 기울기를 두 팔이 나누어 만들어야 합니다.
+- **하나의 단단한 판을 함께 잡는다** : 두 팔의 움직임이 어긋나면 손목에 힘이 걸립니다.
+- **공은 직접 잡을 수 없다** : 판의 기울기로만 움직이며, 벽에 부딪히고 미끄러집니다.
+- **시뮬레이션과 실물이 다르다** : 마찰, 관측 지연, 카메라 노이즈, 그리퍼 안의 판 밀림이 있습니다.
 
-두 방식은 **같은 환경, 같은 관측, 같은 보상**을 쓰고 행동을 나누는 방법만 다릅니다. 그래야 성능 차이를 학습 구조의 차이로 설명할 수 있습니다.
+### 개발 목표
 
-| 항목 | 단일 정책 PPO (팀원 A) | MAPPO (팀원 B) |
-| --- | --- | --- |
-| 정책 수 | 1개 | 팔마다 1개 (`arm_l`, `arm_r`) |
-| 행동 | 4차원 (두 팔의 손잡이 높이·손목 회전 변화량) | 팔마다 2차원 (자기 손잡이 높이·손목 회전 변화량) |
-| critic | 정책과 같은 관측 | 두 팔의 관측·행동 전체를 보는 중앙 critic |
-| 도구 | Stable-Baselines3 PPO | PettingZoo 환경 + MAPPO 구현 |
+- **시뮬레이션 학습** : 성공률 90% 이상
+- **실물 이식** : 추가 학습 없이 성공률 70% 이상
+- **방식 비교** : 같은 환경 · 관측 · 보상에서 PPO와 MAPPO 비교
+- **공용 코드** : 관측 계산은 학습과 실물이 같은 C++ 코드를 사용
 
-- **관측 (11차원)**: 공 위치·속도, 판 기울기·각속도, 다음 경유점 방향, 출구까지 BFS 경로 거리. 순서와 단위는 `docs/obs_spec.md`에 정의합니다.
-- **보상**: 경로 거리 감소량 − 시간 감점(0.01) − 기울기 변화 크기 감점 + 성공 시 100, 시간 초과 시 −10.
-- **커리큘럼**: 벽 없는 판 → L자 경로 → 실제 미로 → 무작위 미로.
-- **도메인 랜덤화**: 공 질량 ±20%, 마찰 0.5~1.5배, 관측 지연 0~50ms, 카메라 노이즈 ±2mm, 판 응답 지연.
+### 운영 환경
 
-## 사용 언어
+<table>
+<thead>
+<tr><th align="left">항목</th><th align="left">내용</th></tr>
+</thead>
+<tbody><tr><td>작업 공간</td><td>FR5 2대가 마주 보고 미로판을 드는 실내 작업 셀, 천장 뎁스 카메라</td></tr></tbody>
+<tbody><tr><td>과제</td><td>공을 출발 칸에 놓으면 60초 안에 출구 구멍(Ø42mm)에 넣기</td></tr></tbody>
+<tbody><tr><td>제어 주기</td><td>20Hz (인식 → 판단 → 실행)</td></tr></tbody>
+<tbody><tr><td>안전</td><td>기울기 ±15° 제한, 관절 토크 감시, 비상정지 버튼 대기</td></tr></tbody>
+</table>
 
-**주 코드 언어는 C++이고, 다른 언어로 하는 것이 더 효율이 좋으면 그 언어로 합니다.** 판단 기준과 기능별 언어 표는 [`CONVENTIONS.md`](CONVENTIONS.md) 1절에 있습니다.
+## 2. 팀 구성 및 역할
 
-| 영역 | 언어 | 이유 |
-| --- | --- | --- |
-| 거리맵·관측 계산 | C++ (+ Python 바인딩 `twintilt_core`) | 학습과 실제 로봇이 같은 코드를 씀 |
-| 카메라 보정·공 추적·IK·FR5 통신·안전 기능·정책 실행 | C++ | 20Hz 실시간 루프, 실제 로봇 명령 경로 |
-| 학습 환경·보상·PPO·MAPPO·커리큘럼·랜덤화·평가·분석 | Python | Gymnasium, PettingZoo, Stable-Baselines3, PyTorch가 Python 전용 |
-| 미로판·FR5 모델 | MJCF (XML) | MuJoCo 모델 형식 |
+두 사람 모두 보상 설계부터 학습 · 튜닝까지 강화학습 전 과정을 맡고, 학습 방식 단위로 나눴습니다.
 
-학습한 정책은 Python에서 ONNX로 내보내고, 실제 로봇 쪽 C++ 실행 파일(`run_real`)이 ONNX Runtime으로 추론합니다. 실제 로봇 실행에는 Python이 필요하지 않습니다.
+<table>
+<thead>
+<tr><th align="center">담당자</th><th align="center">담당 파트</th><th align="left">주요 기여</th></tr>
+</thead>
+<tbody><tr><td align="center"><a href="https://github.com/postwo">최치언</a></td><td align="center">MAPPO · 제어 ·<br>하드웨어</td><td align="left">• <strong>강화학습</strong> : MAPPO, 멀티 환경, 도메인 랜덤화, 학습 기록<br>• <strong>제어</strong> : FR5 두 팔 모델, 거리맵, IK 제어기, 안전 기능<br>• <strong>하드웨어</strong> : 미로판 · 손잡이 제작, 카메라의 판 자세 인식<br>• <strong>평가</strong> : PPO · MAPPO 비교 분석</td></tr></tbody>
+<tbody><tr><td align="center"><a href="https://github.com/dev-learning1">도희정</a></td><td align="center">PPO · 인식 ·<br>실행</td><td align="left">• <strong>강화학습</strong> : 단일 정책 PPO, 단일 환경, 보상 함수, 커리큘럼<br>• <strong>시뮬레이션</strong> : 미로판 모델, 미로 생성기, 관측 계산<br>• <strong>인식 · 실행</strong> : 공 추적, ONNX 정책 실행(<code>run_real</code>), FR5 드라이버<br>• <strong>평가</strong> : 자동 평가 스크립트</td></tr></tbody>
+</table>
 
-## 폴더 구조
+## 3. 운영 시나리오
 
-> 코드가 들어오기 전의 계획 구조입니다. 첫 코드가 들어올 때 확정하며, 규칙은 [`CONVENTIONS.md`](CONVENTIONS.md) 8절을 따릅니다.
+<table>
+<thead>
+<tr><th align="left">단계</th><th align="left">내용</th></tr>
+</thead>
+<tbody><tr><td>1. 준비</td><td>두 팔이 시작 자세로 이동해 손잡이를 잡고, 판을 들어 수평을 맞춘다.</td></tr></tbody>
+<tbody><tr><td>2. 공 배치</td><td>사람이 공을 출발 칸에 놓고 시작 신호를 준다.</td></tr></tbody>
+<tbody><tr><td>3. 인식</td><td>천장 카메라가 공을 추적한다. ArUco 마커 4개로 판 좌표를 구하고 칼만 필터로 위치 · 속도를 추정한다.</td></tr></tbody>
+<tbody><tr><td>4. 판단</td><td>정책이 공 상태, 판 기울기, 출구까지의 경로 거리를 보고 두 팔의 움직임을 정한다.</td></tr></tbody>
+<tbody><tr><td>5. 실행</td><td>IK 제어기가 손잡이 높이와 손목 각도로 바꿔 두 팔을 동시에 움직인다.</td></tr></tbody>
+<tbody><tr><td>6. 종료</td><td>출구에 들어가면 성공, 60초가 지나면 실패로 기록한다.</td></tr></tbody>
+<tbody><tr><td>7. 복귀</td><td>판을 수평으로 되돌리고 결과를 저장한 뒤 다음 시도를 준비한다.</td></tr></tbody>
+</table>
+
+**이상 상황** : 공을 0.5초 이상 놓치면 판을 수평으로 되돌리고, 로봇 오류 · 파지 풀림 · 센서 끊김 · 토크 한계 초과 시에는 두 팔을 그 자리에서 정지합니다.
+
+## 4. 목표와 평가 지표
+
+<table>
+<thead>
+<tr><th align="left">지표</th><th align="left">정의</th><th align="left">목표</th></tr>
+</thead>
+<tbody><tr><td>성공률</td><td>100회 중 출구 도달 비율</td><td>시뮬레이션 90% 이상, 실물 70% 이상</td></tr></tbody>
+<tbody><tr><td>평균 도달 시간</td><td>성공한 시도의 평균</td><td>30초 이하</td></tr></tbody>
+<tbody><tr><td>학습 효율</td><td>성공률 80%까지의 학습 스텝 수</td><td>두 방식 비교</td></tr></tbody>
+<tbody><tr><td>움직임 부드러움</td><td>스텝당 평균 기울기 변화량</td><td>두 방식 비교</td></tr></tbody>
+<tbody><tr><td>강건성</td><td>마찰 · 질량 변경 시 성공률 하락</td><td>10%p 이하</td></tr></tbody>
+<tbody><tr><td>Sim2Real 격차</td><td>시뮬레이션과 실물 성공률 차이</td><td>20%p 이하</td></tr></tbody>
+</table>
+
+## 5. 시스템 아키텍처
+
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="학습과 실물 실행의 시스템 아키텍처" width="100%" />
+</p>
+
+학습한 정책은 ONNX로 내보내고, 실물 쪽 C++ 실행 파일이 ONNX Runtime으로 추론합니다. **실물 실행에는 Python이 필요하지 않습니다.**
+
+### 제어 한 주기
+
+```mermaid
+sequenceDiagram
+    participant C as 카메라
+    participant I as IMU
+    participant R as run_real
+    participant P as 정책 (ONNX)
+    participant A as FR5 두 대
+    loop 20Hz
+        C->>R: 공 위치
+        I->>R: 판 기울기
+        R->>R: 칼만 필터 · 관측 11차원
+        R->>P: 관측
+        P-->>R: 행동 4개 (-1 ~ 1)
+        R->>R: 기울기 변화량 · IK · 안전 확인
+        R->>A: ServoJ 명령
+        A-->>R: 관절 상태 · 토크
+    end
+```
+
+## 6. 하드웨어 구성
+
+<table>
+<thead>
+<tr><th align="left">구분</th><th align="left">구성</th></tr>
+</thead>
+<tbody><tr><td>매니퓰레이터</td><td>FAIRINO FR5 2대</td></tr></tbody>
+<tbody><tr><td>그리퍼</td><td>DH-Robotics PGEA-100-40-O 2개</td></tr></tbody>
+<tbody><tr><td>카메라</td><td>Intel RealSense D435 (천장, 공 추적), 측면 웹캠</td></tr></tbody>
+<tbody><tr><td>미로판</td><td>좌우 손잡이 2개 (3.7×3.7cm, 높이 1cm), ArUco 마커 4개</td></tr></tbody>
+<tbody><tr><td>센서</td><td>OpenCR 보드 IMU (판 아래, 기울기 측정)</td></tr></tbody>
+<tbody><tr><td>공</td><td>탁구공 (지름 40mm, 2.7g)</td></tr></tbody>
+<tbody><tr><td>PC</td><td>GPU PC</td></tr></tbody>
+</table>
+
+## 7. 강화학습 설계
+
+두 방식은 **같은 환경, 같은 관측, 같은 보상**을 쓰고 행동을 나누는 방법만 다릅니다.
+
+<table>
+<thead>
+<tr><th align="left">항목</th><th align="left">단일 정책 PPO</th><th align="left">MAPPO</th></tr>
+</thead>
+<tbody><tr><td>정책 수</td><td>1개</td><td>팔마다 1개 (<code>arm_l</code>, <code>arm_r</code>)</td></tr></tbody>
+<tbody><tr><td>행동</td><td>4차원 (두 팔의 손잡이 높이 · 손목 회전 변화량)</td><td>팔마다 2차원</td></tr></tbody>
+<tbody><tr><td>critic</td><td>정책과 같은 관측</td><td>두 팔의 관측 · 행동 전체를 보는 중앙 critic</td></tr></tbody>
+<tbody><tr><td>도구</td><td>Stable-Baselines3</td><td>PettingZoo + 직접 구현</td></tr></tbody>
+</table>
+
+- **관측 (11차원)** : 공 위치 · 속도, 판 기울기 · 각속도, 다음 경유점 방향, 출구까지의 BFS 경로 거리 ([`docs/obs_spec.md`](docs/obs_spec.md))
+- **보상** : 경로 거리 감소량 − 시간 감점 − 기울기 변화 감점, 성공 +100, 시간 초과 −10
+- **커리큘럼** : 벽 없는 판 → L자 경로 → 실제 미로 → 무작위 미로
+- **도메인 랜덤화** : 공 질량 ±20%, 마찰 0.5\~1.5배, 관측 지연 0\~50ms, 카메라 노이즈 ±2mm, 판 응답 지연 0\~100ms
+
+## 8. 핵심 기술과 문제 해결
+
+<table>
+<thead>
+<tr><th align="left">문제</th><th align="left">원인</th><th align="left">해결</th></tr>
+</thead>
+<tbody><tr><td>MAPPO 4단계 성공률이 학습 시드에 따라 52\~97%로 갈림</td><td>일부 시드의 학습이 4단계에서 멈춤</td><td>엔트로피 계수 0.0 → 0.005. 시드 6개 평균 75.3% → 98.0% (시뮬레이션)</td></tr></tbody>
+<tbody><tr><td>일부 설정에서 정책이 판을 거의 움직이지 않고 4단계 0%</td><td>행동이 [-1, 1]을 벗어나 잘림 (두 팔이 상쇄한 것으로 추정)</td><td>MAPPO 손실에 범위 초과 감점 추가</td></tr></tbody>
+<tbody><tr><td>best 체크포인트의 성공률이 실제보다 높게 보임</td><td>적은 평가 횟수에서 최댓값을 고름</td><td>선택 평가를 50회로 늘리고, 선택용과 보고용 미로를 분리</td></tr></tbody>
+<tbody><tr><td>실물 시험을 반복하면 판이 roll 방향으로 밀림</td><td>공을 꺼낼 때 판을 누르는 힘</td><td>판을 누르지 않고, 정한 횟수마다 다시 잡기 (우회)</td></tr></tbody>
+<tbody><tr><td>IMU 영점이 판을 든 높이에 따라 바뀜</td><td>원인 일부 미확인</td><td>판을 20mm 이상 든 상태에서만 영점을 잡도록 코드로 강제 (우회)</td></tr></tbody>
+<tbody><tr><td>IMU로는 판의 중력 기준 수평을 알 수 없음</td><td>센서가 판에 약 2° 기울어 붙어 있음</td><td>수평계를 180° 돌려 두 번 재서 보정값 결정</td></tr></tbody>
+</table>
+
+전체 기록 : [`docs/troubleshooting/`](docs/troubleshooting)
+
+## 9. 관제 대시보드
+
+React · TypeScript 화면과 Node 서버로 만들었습니다.
+
+<table>
+<thead>
+<tr><th align="left">화면</th><th align="left">내용</th></tr>
+</thead>
+<tbody><tr><td>라이브 트윈</td><td>실물의 두 팔 · 판 · 공 상태를 MuJoCo로 표시하고, 실물 실행을 시작</td></tr></tbody>
+<tbody><tr><td>시뮬레이션</td><td>PPO · MAPPO 정책 실행, 설정을 바꿔 새로 학습</td></tr></tbody>
+<tbody><tr><td>실물 기록</td><td><code>run_real</code>이 남긴 기록을 다시 재생</td></tr></tbody>
+<tbody><tr><td>학습 기록</td><td>TensorBoard 기록 조회</td></tr></tbody>
+</table>
+
+> 화면의 **정지 버튼은 비상정지가 아닙니다.** 자세한 사용법은 [`dashboard/README.md`](dashboard/README.md)를 보세요.
+
+## 10. 측정 결과
+
+### 실물 (추가 학습 없음, 정책마다 100회)
+
+<table>
+<thead>
+<tr><th align="left">지표</th><th align="center">PPO (시드 1)</th><th align="center">MAPPO (시드 0)</th></tr>
+</thead>
+<tbody><tr><td>성공</td><td align="center"><strong>100/100</strong></td><td align="center"><strong>100/100</strong></td></tr></tbody>
+<tbody><tr><td>도달 시간 평균</td><td align="center">10.93초</td><td align="center">10.46초</td></tr></tbody>
+<tbody><tr><td>목표 기울기 변화량</td><td align="center">7.11 °/s</td><td align="center">5.76 °/s</td></tr></tbody>
+</table>
+
+<p align="center"><img src="analysis/figures/gate3_real.png" alt="실물 100회 결과" width="100%" /></p>
+
+### 시뮬레이션 (시드 6개 평균, 랜덤화 켬, 행동 크기 1.0)
+
+<table>
+<thead>
+<tr><th align="left">미로</th><th align="center">PPO</th><th align="center">MAPPO</th></tr>
+</thead>
+<tbody><tr><td>실제 미로</td><td align="center">100%</td><td align="center">100%</td></tr></tbody>
+<tbody><tr><td>처음 보는 무작위 미로</td><td align="center">97.0%</td><td align="center">96.0%</td></tr></tbody>
+</table>
+
+### 추가 검증
+
+- **다른 출발점 (재학습 없음, 실물)** : 두 지점에서 80회 중 79회 성공 (손이나 도구가 공에 닿은 묶음은 빼고 다시 시험)
+- **PID 경로 추종 제어기 (실물, 원래 입구)** : 20회 중 19회 성공, 성공 평균 13.9초
+
+<p align="center"><img src="analysis/figures/extra_start_trajectories.png" alt="다른 출발점의 실물 공 이동 경로" width="100%" /></p>
+
+### 읽을 때 주의할 점
+
+- 실물 100회 시험은 미로 하나, 출발 위치 하나에서 정책마다 시드 하나로 했습니다. 알고리즘 일반의 비교가 아닙니다.
+- 위 시뮬레이션 값은 행동 크기 1.0 기준입니다. 실물과 같은 0.45에서는 처음 보는 미로 성공률이 PPO 75.0%, MAPPO 71.5%였습니다.
+- 두 방식의 감점 계수는 같지만 MAPPO에는 실제로 약 2배의 감점이 적용됐습니다. 따라서 판 움직임의 차이를 학습 방식의 효과로만 볼 수 없습니다.
+- 실물 시험에서 그리퍼 안의 판 밀림(roll)은 PPO 묶음에서 더 빨랐습니다.
+- PID 제어기도 이 과제를 풀 수 있었습니다. 실물에서 강화학습 정책이 앞선 점은 도달 시간(3.0\~3.4초 단축)과 성공 횟수입니다.
+
+자세한 조건 : [관문 3 실물 시험](docs/tests/gate3.md) · [추가 검증](docs/tests/extra_verification.md) · [비교 분석 노트북](analysis/analysis.ipynb)
+
+## 11. 현재 한계와 확장 목표
+
+<table>
+<thead>
+<tr><th align="left">현재 한계</th><th align="left">다음 목표</th></tr>
+</thead>
+<tbody><tr><td>실물 시험이 미로 하나에 한정됨</td><td>다른 미로판에서 시험</td></tr></tbody>
+<tbody><tr><td>실물은 정책마다 시드 하나</td><td>여러 시드의 실물 비교</td></tr></tbody>
+<tbody><tr><td>그리퍼 안에서 판이 밀림</td><td>손잡이 마찰 패드 등 구조 대책</td></tr></tbody>
+<tbody><tr><td>수평 보정값은 장비마다 다시 재야 함</td><td>보정 절차 자동화</td></tr></tbody>
+<tbody><tr><td>로봇 통신 지연이 간헐적으로 발생</td><td>원인 확인</td></tr></tbody>
+</table>
+
+## 12. 타임라인
+
+```mermaid
+gantt
+    dateFormat YYYY-MM-DD
+    axisFormat %m.%d
+    section 시뮬레이션
+    공통 MuJoCo 환경          :2026-12-09, 2026-12-13
+    PPO · MAPPO 학습          :2026-12-13, 2026-12-21
+    커리큘럼 · 랜덤화 튜닝     :2026-12-19, 2026-12-24
+    section 실물
+    미로판 · 손잡이 제작       :2026-12-11, 2026-12-19
+    실제 로봇 이식 · 실험      :2026-12-24, 2026-12-28
+    section 마무리
+    비교 분석 · 데모 · 발표    :2026-12-28, 2027-01-01
+```
+
+<table>
+<thead>
+<tr><th align="left">관문</th><th align="left">기준</th><th align="left">릴리즈</th></tr>
+</thead>
+<tbody><tr><td>관문 1</td><td>벽 없는 판에서 성공</td><td><a href="https://github.com/postwo/TwinTilt_Project/releases/tag/v0.1.0">v0.1.0</a></td></tr></tbody>
+<tbody><tr><td>관문 2</td><td>시뮬레이션 성공률 90%</td><td><a href="https://github.com/postwo/TwinTilt_Project/releases/tag/v0.2.0">v0.2.0</a></td></tr></tbody>
+<tbody><tr><td>관문 3</td><td>실물 성공률 70%</td><td><a href="https://github.com/postwo/TwinTilt_Project/releases/tag/v0.3.0">v0.3.0</a></td></tr></tbody>
+<tbody><tr><td>최종</td><td>제출본 (12.31 예정)</td><td>v1.0.0 예정</td></tr></tbody>
+</table>
+
+## 13. 소스 구성
 
 ```
 TwinTilt/
-├── README.md
-├── CONVENTIONS.md · COMMIT_RULES.md   # 협업 컨벤션, 커밋 규칙
-├── CMakeLists.txt                     # C++ 빌드 (라이브러리·실행 파일·바인딩·시험)
-├── pyproject.toml                     # Python 패키지 (scikit-build-core로 C++ 확장 빌드)
-│
-├── core/                     # C++ (주 언어)
-│   ├── include/twintilt/     #   공개 헤더
-│   ├── src/
-│   │   ├── sim/              #     BFS 거리맵, 다음 경유점 방향
-│   │   ├── obs/              #     관측 계산 (학습·실제 공용)
-│   │   ├── vision/           #     카메라 보정(호모그래피), 공 추적(색 검출 + 칼만 필터)
-│   │   └── control/          #     IK 제어기, 안전 기능
-│   ├── apps/                 #   실행 파일: run_real (ONNX 정책 실행), calib
-│   ├── bindings/             #   pybind11 → Python 모듈 twintilt_core
-│   └── tests/                #   GoogleTest
-│
-├── twintilt/                 # Python 패키지 (학습 쪽)
-│   ├── sim/                  #   미로 생성기
-│   ├── envs/                 #   Gymnasium 단일 환경, PettingZoo 멀티 환경, 보상, 랜덤화
-│   └── rl/                   #   커리큘럼, 학습 기록, mappo/ (팔별 actor, 중앙 critic)
-├── scripts/                  # train_ppo · train_mappo · evaluate · export_onnx · real_maze_layout(실측 → real.yaml 벽 좌표)
-├── tests/                    # pytest (C++·Python 결과 일치 시험 포함)
-│
-├── ros/                      # ROS 2: FR5 드라이버 버전 고정(fr5_driver.repos)·설치(setup_fr5_driver.sh·patches/), twintilt_bringup(launch). ws/는 git 제외
-├── assets/mjcf/              # MuJoCo 모델: maze_board.xml, fr5_dual.xml
-├── configs/                  # 학습·환경·랜덤화·실제 로봇 설정 (yaml)
-├── analysis/                 # PPO·MAPPO 비교 분석 노트북, 그래프
-├── hardware/                 # 손잡이(그리퍼 홈 포함) 3D 프린팅 부품, ArUco 마커
-└── docs/                     # 계획서, 시나리오, 관측 명세, 실험·시험 기록, 트러블슈팅
+├── core/          # C++: 거리맵, 관측, 인식, IK · 안전, 실행 파일(run_real, calib, plate_ctl)
+├── twintilt/      # Python: 환경, 보상, 랜덤화, PPO · MAPPO
+├── scripts/       # 학습, 평가, ONNX 내보내기, 그래프
+├── configs/       # 학습 · 환경 · 실물 설정 (yaml)
+├── assets/        # MuJoCo 모델 (MJCF)
+├── dashboard/     # React · TypeScript 화면, Node 서버
+├── ros/           # FR5 ROS 2 드라이버 설치 · launch
+├── firmware/      # OpenCR IMU 펌웨어
+├── hardware/      # ArUco 마커
+├── analysis/      # 비교 분석 노트북, 그래프
+├── tests/         # pytest
+└── docs/          # 계획서, 명세, 실험 · 시험 기록, 트러블슈팅
 ```
 
-## 문서
+## 14. 프로젝트 기술 스택
 
-| 문서 | 내용 |
-| --- | --- |
-| [프로젝트 계획서](docs/양팔%20미로판%20공%20굴리기%20프로젝트%20계획서.docx) | 개요, 하드웨어·강화학습 설계, 기능별 분담 20개, 일정, 평가 지표, 리스크 |
-| [시나리오](docs/양팔%20미로판%20공%20굴리기%20시나리오.docx) | 작업 환경, 기본 시나리오, 예외 상황과 대응, 확장 시나리오, 평가 방법 |
-| [역할 분담](docs/역할%20분담.md) | 팀원 A·B의 학습 방식과 강화학습 세부 기능 분담 |
-| [`docs/maze_board.jpg`](docs/maze_board.jpg) | **미로판 실물 사진** (실측 벽 길이, 내부 합계 116.3cm. 빨간 벽은 길이를 바꾼 벽, 노란 끝은 잘라낸 끝). 벽 이름(길이 라벨)의 기준이고, 벽 좌표는 아래 `maze_board_coords.png`의 간격 실측을 따릅니다. 판 크기(외벽 바깥 30.6 × 29.9cm)와 손잡이 위치·크기(왼쪽·오른쪽 변에 2개, 3.7×3.7cm, 높이 1cm)도 표시돼 있습니다(12.10 실측값으로 고침). 좌표축과 출구 지름은 사진에 없고 [`obs_spec.md`](docs/obs_spec.md)를 따름 |
-| [`docs/maze_board_coords.png`](docs/maze_board_coords.png) | **미로판 간격 실측 사진** (12.10, 위에서 촬영). 손글씨는 벽 사이 빈 간격(cm)으로 `configs/mazes/real.yaml` 벽 좌표의 기준입니다. 그 위에 판 좌표계(원점·+X·+Y, 5cm 격자)와 `configs/mazes/real.yaml`의 벽 끝점·입구·출구 좌표(cm)를 겹쳐 그린 그림. 판 크기 손글씨는 실측값 30.0·29.3으로 고쳐 적었습니다 |
-| [`docs/maze_drawing.png`](docs/maze_drawing.png) | **미로판 실측 도면** (사진 없이 선으로, 1cm = 30px). 외벽·내벽(두께 0.3cm)·손잡이·입구·출구와 벽 사이 간격 실측값을 표시. 파란 치수는 실측 그대로, 빨간 치수는 모델에 넣은 값(괄호 안이 실측값). `scripts/real_maze_layout.py --drawing`으로 그림 |
-| [`docs/maze_sim_top.png`](docs/maze_sim_top.png) | MuJoCo 미로판 모델(`assets/mjcf/maze_board.xml` + `configs/mazes/real.yaml`)을 천장 카메라(`top`)로 렌더링한 그림. 주황 공이 입구, 회색 원이 출구, 좌우 사각형이 손잡이(왼쪽 `arm_l`, 오른쪽 `arm_r`) |
-| [`docs/maze_sim_tilted.png`](docs/maze_sim_tilted.png) | 같은 모델을 아래쪽(-Y)에서 비스듬히 본 그림. pitch +8°, roll +5°로 기울여 공이 +X, +Y 구석으로 굴러간 상태(obs_spec 1절 부호 확인) |
-| [`docs/obs_spec.md`](docs/obs_spec.md) | 관측·행동·미로 데이터 형식 명세 (관문 1에서 확정) |
-| [`CONVENTIONS.md`](CONVENTIONS.md) · [`COMMIT_RULES.md`](COMMIT_RULES.md) | 협업 컨벤션과 커밋 규칙 |
+### Robot & Hardware
 
-## 실행
+<p>
+  <img alt="FAIRINO FR5" src="https://img.shields.io/badge/FAIRINO%20FR5-0085CA?style=for-the-badge" />
+  <img alt="ROS 2 Humble" src="https://img.shields.io/badge/ROS%202-Humble-22314E?style=for-the-badge&logo=ros&logoColor=white" />
+  <img alt="RealSense D435" src="https://img.shields.io/badge/RealSense%20D435-0071C5?style=for-the-badge&logo=intel&logoColor=white" />
+  <img alt="OpenCR" src="https://img.shields.io/badge/OpenCR%20IMU-555555?style=for-the-badge" />
+</p>
 
-> 코드가 들어오면 채웁니다. 아래는 계획된 명령 형태입니다.
+### Reinforcement Learning & Simulation
+
+<p>
+  <img alt="MuJoCo" src="https://img.shields.io/badge/MuJoCo-000000?style=for-the-badge" />
+  <img alt="Gymnasium" src="https://img.shields.io/badge/Gymnasium-0081A5?style=for-the-badge" />
+  <img alt="PettingZoo" src="https://img.shields.io/badge/PettingZoo-555555?style=for-the-badge" />
+  <img alt="Stable-Baselines3" src="https://img.shields.io/badge/Stable--Baselines3-4B8BBE?style=for-the-badge" />
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" />
+  <img alt="ONNX Runtime" src="https://img.shields.io/badge/ONNX%20Runtime-005CED?style=for-the-badge&logo=onnx&logoColor=white" />
+</p>
+
+### Application
+
+<p>
+  <img alt="C++17" src="https://img.shields.io/badge/C%2B%2B17-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" />
+  <img alt="Python 3.10" src="https://img.shields.io/badge/Python%203.10-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img alt="OpenCV" src="https://img.shields.io/badge/OpenCV%20·%20ArUco-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white" />
+  <img alt="React" src="https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" />
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white" />
+</p>
+
+## 15. 설치와 실행
 
 ```bash
-# C++ 빌드 의존성 (pybind11은 apt가 아니라 venv에 설치된다)
+# C++ 빌드 의존성
 sudo apt install -y cmake g++ libeigen3-dev libgtest-dev libopencv-dev libopencv-contrib-dev libyaml-cpp-dev
 
-# Python 3.10 venv + 설치 (C++ 확장 twintilt_core, 개발 도구 포함). C++을 고치면 다시 실행
+# Python 3.10 venv + 설치 (C++ 확장 포함)
 python3.10 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"            # PPO 학습은 ".[dev,sb3]", ONNX 내보내기는 ".[dev,export]"
-python -m pytest -q tests
 
-# ONNX 정책 실행(twintilt_policy)용 ONNX Runtime C++ 배포판. 없으면 이 라이브러리만 빼고 빌드한다
-# (third_party/onnxruntime-*는 자동으로 찾는다. 다른 곳에 두면 cmake에 -DONNXRUNTIME_DIR=<경로>)
+# ONNX Runtime C++ 배포판
 mkdir -p third_party && curl -sSL https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-linux-x64-1.23.2.tgz | tar xz -C third_party
 
-# C++ 빌드·시험 (venv 활성화 상태에서)
-cmake -S . -B build
-cmake --build build -j
+# 빌드와 시험
+cmake -S . -B build && cmake --build build -j
 ctest --test-dir build
+python -m pytest -q tests
 
-# 학습 (시드 0, 1, 2)
+# 학습 · 평가
 python scripts/train_ppo.py   --config configs/ppo.yaml   --seed 0
 python scripts/train_mappo.py --config configs/mappo.yaml --seed 0
-python scripts/train_mappo.py --curriculum --seed 0 --exp-id mappo-curriculum   # PPO도 --curriculum
-tensorboard --logdir runs
+python scripts/evaluate.py --exp ppo-curriculum mappo-curriculum
 
-# 평가 (100회 자동 측정) · 정책 내보내기
-python scripts/evaluate.py --exp ppo-curriculum mappo-curriculum   # 1~4단계 × 100회, 시드 묶은 표 (--out 결과.json)
-python scripts/export_onnx.py runs/ppo/env-v2/<실험ID>_s0   # best → checkpoints/best.onnx (--checkpoint last, --out 경로)
-python scripts/evaluate.py --onnx runs/ppo/env-v2/<실험ID>_s0/checkpoints/best.onnx   # 내보낸 파일을 시뮬레이션에서 평가
-
-# FR5 2대 ROS 2 드라이버 (선택: 상태 확인용. 실물 제어는 run_real·tilt_speed·plate_ctl이 Fairino C++ SDK로 직접 한다)
-# ROS 2 Humble, 공유기 네트워크 192.168.57.x
-sudo apt install -y ros-humble-hardware-interface
-ros/setup_fr5_driver.sh                          # 처음 한 번: 공식 드라이버 받기 → patch → 빌드 (ros/ws/)
-source ros/ws/install/setup.bash
-ros2 launch twintilt_bringup fr5_dual.launch.py   # /robot1, /robot2 (IP는 configs/real.yaml)
-ros2 topic echo --once /robot1/nonrt_state_data fairino_msgs/msg/RobotNonrtState
-
-# 카메라 보정 (D435 컬러 848x480. 장치는 v4l2-ctl --list-devices로 확인, ROS 카메라 노드는 끄고 실행)
-./build/core/apps/calib capture --device /dev/video4 --out recordings/charuco   # ChArUco 6x9, DICT_5X5
-./build/core/apps/calib solve   --images recordings/charuco --out calib_d435.json
-./build/core/apps/calib check   --device /dev/video4 --intrinsics calib_d435.json   # 판 자세·공 좌표 확인
-
-# 실물 공 추적 시험: 판을 쥔 채 기울여 공을 굴리며 공 추적·카메라 기울기·IMU 기울기를 함께 기록 (카메라 설정은 configs/vision.yaml)
-./build/core/apps/tilt_speed plan --profile pitch:3:5 --imu /dev/ttyACM0   # 움직이지 않음: IK·IMU 영점 높이 확인
-./build/core/apps/tilt_speed go --profile pitch:3:5,roll:3:5 --ball --imu /dev/ttyACM0 --device /dev/video4 --out ball_rows.csv
-python scripts/plot_ball_tilt.py ball_rows.csv   # 요약 출력과 ball_rows.png
-
-# 실제 로봇 (비상정지 버튼 대기 필수)
-./build/core/apps/run_real plan --policy <경로>.onnx   # 움직이지 않음: 정책·설정·IK 범위 확인
-./build/core/apps/run_real go --policy <경로>.onnx --episodes 10   # 공이 출발점에서 멀면 다시 놓을지 묻고, 판 roll이 밀리면 경고한다
-
-# 라이브 트윈: 두 팔의 지금 상태를 읽어 대시보드에 그대로 보여 준다 (로봇을 움직이지 않음. 대시보드는 dashboard/에서 npm run dev)
-./build/core/apps/live_reader   # 로봇은 연결을 하나만 받는다: 켜져 있으면 plate_ctl·run_real이 멈추므로 먼저 끈다. plate_ctl과 run_real go는 같은 신호를 직접 보낸다
-./build/core/apps/plate_ctl session   # 연결을 유지한 채 grip·move·release를 한 줄씩 입력한다. 명령 사이에도 라이브 트윈이 끊기지 않는다. 카메라 화면도 보내므로(live_camera를 함께 켠다) run_real을 켜기 전에 quit으로 끝낸다
-
-# Python 시험
-python -m pytest -q tests
+# 대시보드 (http://127.0.0.1:8080/)
+cd dashboard && npm ci && npm run dev
 ```
 
-## 일정과 관문
+### 실물 실행
 
-프로젝트 기간은 **2026.12.9 ~ 2026.12.31**입니다. 12.23까지 시뮬레이션을 끝내고 12.24부터 실제 로봇으로 넘어갑니다. 관문을 통과해야 다음 단계로 넘어가며, 관문마다 `dev` → `main` 릴리스와 태그를 붙입니다 ([`COMMIT_RULES.md`](COMMIT_RULES.md) 4절).
+> ⚠️ 실제 로봇이 움직입니다. **비상정지 버튼을 반드시 대기**하세요.
 
-| 기간 | 작업 |
-| --- | --- |
-| 12.9 ~ 12.12 | 공통 MuJoCo 환경 구축 |
-| 12.11 ~ 12.18 | 미로판·손잡이 제작 (학습과 병행) |
-| 12.13 ~ 12.20 | A: 단일 정책 PPO 학습 · B: MAPPO 학습 |
-| 12.19 ~ 12.23 | 카메라 추적·IK 연동, 커리큘럼·랜덤화 튜닝 |
-| 12.24 ~ 12.27 | 실제 로봇 이식·실험 |
-| 12.28 ~ 12.31 | 비교 분석·데모 영상·발표 준비 |
+```bash
+./build/core/apps/run_real plan --policy <경로>.onnx                # 움직이지 않음: 정책 · 설정 · IK 확인
+./build/core/apps/run_real go --policy <경로>.onnx --episodes 10
+```
 
-| 관문 | 날짜 | 기준 | 태그 |
-| --- | --- | --- | --- |
-| 관문 1 | 12.16 (수) | 벽 없는 판에서 성공 | `v0.1.0` |
-| 관문 2 | 12.23 (수) | 시뮬레이션 성공률 90% | `v0.2.0` |
-| 관문 3 | 12.27 (일) | 실제 로봇 성공률 70% | `v0.3.0` |
-| 최종 | 12.31 (목) | 제출본 | `v1.0.0` |
+학습한 정책 파일은 [릴리즈](https://github.com/postwo/TwinTilt_Project/releases)에 있습니다. 카메라 보정, ROS 2 드라이버 등 나머지 명령은 [이전 README](docs/README.md#실행)를 보세요.
 
-## 평가 지표
+## 16. 문서
 
-각 지표는 시드 3개, 에피소드 100회 평균으로 잽니다.
-
-| 지표 | 정의 | 목표 |
-| --- | --- | --- |
-| 성공률 | 100회 중 출구 도달 비율 | 시뮬레이션 90%↑, 실제 70%↑ |
-| 평균 도달 시간 | 성공한 에피소드의 평균 시간 | 30초 이하 |
-| 학습 효율 | 성공률 80% 도달까지 학습 스텝 수 | 두 방식 비교 |
-| 움직임 부드러움 | 스텝당 평균 기울기 변화량 | 두 방식 비교 |
-| 강건성 | 마찰·질량 변경 시 성공률 하락 | 10%p 이하 |
-| Sim2Real 격차 | 시뮬레이션과 실제 성공률 차이 | 20%p 이하 |
-
-## 팀원 역할
-
-두 사람 모두 보상 설계부터 학습·튜닝까지 강화학습 전 과정을 맡고, 학습 방식 단위로 나눕니다. 세부 기능 20개의 분담은 계획서의 기능별 분담표를 따릅니다.
-
-| 작업 | 팀원 A (도희정) | 팀원 B (최치언) |
-| --- | --- | --- |
-| MuJoCo 환경 | 미로판·공 모델(판 기울기 가상 관절 포함), 미로 생성기, 단일 환경, 보상 함수 | FR5 두 팔 모델, 거리맵, 멀티 환경 |
-| 하드웨어 | - | 미로판·손잡이 제작 |
-| 강화학습 | 단일 정책 PPO, 커리큘럼 스케줄러 | MAPPO, 도메인 랜덤화, 학습 기록 |
-| 개선 실험 | 보상 계수, 커리큘럼 단계 | critic 입력, 파라미터 공유 여부 |
-| 실제 로봇 | 카메라 보정·공 추적, 정책 실행 노드, FR5 통신(드라이버 설치·연결) | IK 제어기, 안전 기능, FR5 통신(ServoJ 시험) |
-| 평가·결과 | 자동 평가 스크립트, PPO 결과·데모 영상 | 비교 분석·그래프, MAPPO 결과 |
-
-## 협업 규칙
-
-- 브랜치는 `dev`에서 따서 작업하고, 커밋 메시지는 [`COMMIT_RULES.md`](COMMIT_RULES.md)를 따릅니다. 커밋 메시지에 AI 도구 서명(`Co-Authored-By: Claude` 등)을 넣지 않습니다.
-- 모든 PR은 상대의 검토를 받고 머지합니다. 환경(`sim`·`env`)을 바꾸면 `ENV_VERSION`을 올리고 두 사람이 함께 확인합니다.
-- 사용 언어, 코드 스타일, 단위·좌표계, 실험 기록, 제외 대상 파일은 [`CONVENTIONS.md`](CONVENTIONS.md)를 따릅니다.
+<table>
+<thead>
+<tr><th align="left">문서</th><th align="left">내용</th></tr>
+</thead>
+<tbody><tr><td><a href="docs/README.md">이전 README</a></td><td>개발 중에 쓰던 README</td></tr></tbody>
+<tbody><tr><td><a href="docs/obs_spec.md">관측 명세</a></td><td>좌표계, 관측 · 행동 · 미로 데이터 형식</td></tr></tbody>
+<tbody><tr><td><a href="docs/experiments">실험 기록</a></td><td>커리큘럼, 도메인 랜덤화, 환경 v3 실험</td></tr></tbody>
+<tbody><tr><td><a href="docs/tests">시험 기록</a></td><td>관문 1\~3, 추가 검증</td></tr></tbody>
+<tbody><tr><td><a href="docs/troubleshooting">트러블슈팅</a></td><td>문제, 원인, 해결 기록</td></tr></tbody>
+<tbody><tr><td><a href="CONVENTIONS.md">협업 컨벤션</a> · <a href="COMMIT_RULES.md">커밋 규칙</a></td><td>코드 · 커밋 · 브랜치 규칙</td></tr></tbody>
+</table>

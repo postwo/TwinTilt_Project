@@ -51,6 +51,11 @@ class MirrorRenderer:
         self._top = mujoco.Renderer(mirror.model, TOP_SIZE[1], TOP_SIZE[0])
         self._top_camera = orbit_camera(TOP_CAMERA, mirror.pivot)
 
+    def close(self) -> None:
+        """만든 스레드에서 부른다."""
+        self._view.close()
+        self._top.close()
+
     def render(
         self, camera: dict[str, float], target: str = "board"
     ) -> dict[str, bytes]:

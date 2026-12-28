@@ -21,6 +21,8 @@ export type ConnectionKey = keyof typeof CONNECTIONS;
 export class LiveOptions {
   /** real: 실물의 지금 상태 (기본), sim: 학습한 정책의 시뮬레이션, mock: 모의 데이터 */
   readonly source: keyof typeof SOURCES;
+  /** 시뮬레이션에서 바로 시작할 실행 (runs/ 아래 경로) */
+  readonly run: string | null;
   readonly mode: ModeKey;
   readonly connectionKey: ConnectionKey;
   readonly camera: CameraKey;
@@ -34,6 +36,7 @@ export class LiveOptions {
       return Object.hasOwn(table, value) ? (value as keyof T) : fallback;
     };
     this.source = pick('source', SOURCES, 'real');
+    this.run = query.get('run');
     this.mode = pick('mode', MODES, 'mirror');
     this.connectionKey = pick('conn', CONNECTIONS, 'connected');
     this.camera = pick('camera', CAMERA_PRESETS, 'oblique');

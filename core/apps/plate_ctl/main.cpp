@@ -10,7 +10,7 @@
 //
 // 두 팔의 IP는 configs/real.yaml에서 읽는다 (PC별 값은 configs/local/real.yaml, --real-config로 다른 파일).
 // 받침 높이는 configs/local/saved_poses.yaml의 start TCP z다 (--poses로 다른 파일, --seat-z-l/--seat-z-r로 값을 직접 준다).
-//   plate_ctl session                     # 연결을 유지한 채 표준 입력에서 명령을 한 줄씩 받는다: status, grip, move, release, quit
+//   plate_ctl session                     # 연결을 유지한 채 표준 입력에서 명령을 한 줄씩 받는다: status, start, grip, move, release, quit
 //                                         # 명령 사이에도 라이브 트윈 신호가 끊기지 않는다 (예: "grip --force 20")
 //                                         # 카메라 화면을 보내는 live_camera도 함께 켜고 끈다 (--device /dev/video4, --live-camera 0이면 켜지 않는다)
 // 연결된 동안 두 팔의 상태를 대시보드의 라이브 트윈으로도 보낸다 (--live-port 8766, 0이면 보내지 않는다. 다른 PC의 대시보드로 보내려면 --live-host <그 PC의 IP>).
@@ -124,6 +124,14 @@ bool WaitFor(Arm& arm, double timeout_sec, const std::function<bool(const Arm&)>
   return false;
 }
 
+// 비활성이면 여닫는 명령이 먹지 않는다 (12.19, 12.20)
+void ActivateGripper(Arm& arm, const char* name) {
+  if (arm.state.gripper_active) return;
+  std::printf("%s 그리퍼 활성화\n", name);
+  if (arm.robot.ActGripper(1, 1) != 0) throw std::runtime_error("ActGripper 실패");
+  if (!WaitFor(arm, 6.0, [](const Arm& r) { return r.state.gripper_active != 0; })) throw std::runtime_error("활성화되지 않았습니다");
+}
+
 int Grip(Arm (&arm)[2], const Args& args) {
   // 판이 그리퍼 안에서 roll로 밀려 (12.21~12.23) 힘을 바꿔 볼 수 있게 했다. 손잡이가 상하지 않는 힘은 재지 않아 60%까지만 받는다
   const double force = GetNumber(args, "force", "20");
@@ -131,11 +139,7 @@ int Grip(Arm (&arm)[2], const Args& args) {
   std::printf("쥐는 힘 %d%%\n", static_cast<int>(force));
   for (int a = 0; a < 2; ++a) {
     if (arm[a].Bad()) throw std::runtime_error(std::string("로봇 오류: ") + g_ip[a].c_str());
-    if (!arm[a].state.gripper_active) {  // 비활성이면 닫기 명령이 먹지 않는다 (12.19, 12.20)
-      std::printf("%s 그리퍼 활성화\n", kArmNames[a]);
-      if (arm[a].robot.ActGripper(1, 1) != 0) throw std::runtime_error("ActGripper 실패");
-      if (!WaitFor(arm[a], 6.0, [](const Arm& r) { return r.state.gripper_active != 0; })) throw std::runtime_error("활성화되지 않았습니다");
-    }
+    ActivateGripper(arm[a], kArmNames[a]);
   }
   for (int a = 0; a < 2; ++a) {
     if (arm[a].robot.MoveGripper(1, 0, 30, static_cast<int>(force), 10000, 1, 0, 0.0, 0, 0) != 0) throw std::runtime_error("MoveGripper(닫기) 실패");
@@ -393,6 +397,7 @@ int Release(Arm (&arm)[2], const Args& args) {
     }
   }
   for (int a = 0; a < 2; ++a) {
+    ActivateGripper(arm[a], kArmNames[a]);
     if (arm[a].robot.MoveGripper(1, 100, 30, 30, 10000, 1, 0, 0.0, 0, 0) != 0) throw std::runtime_error("MoveGripper(열기) 실패");
     if (!WaitFor(arm[a], 10.0, [](const Arm& r) { return r.state.gripper_position >= 98 && !r.HoldingPlate(); })) {
       std::fprintf(stderr, "%s 열림이 확인되지 않았습니다 (위치 %d)\n", kArmNames[a], static_cast<int>(arm[a].state.gripper_position));
@@ -421,7 +426,7 @@ bool Fresh(Arm (&arm)[2]) {
 // 명령 하나가 실패해도 연결은 유지한다. 입력이 끝나거나 quit이면 끝난다. 팔의 상태를 확인하지 못하면 명령하지 않는다.
 // base는 session을 켤 때 준 인자(--poses 등)이고, 줄마다 준 인자가 우선한다
 int Session(Arm (&arm)[2], const Args& base) {
-  std::printf("연결됨. 명령: status, grip, move --dz-mm N, release, quit\n");
+  std::printf("연결됨. 명령: status, start --arm l|r --go 1, grip, move --dz-mm N, release, quit\n");
   std::fflush(stdout);
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -437,13 +442,13 @@ int Session(Arm (&arm)[2], const Args& base) {
       for (std::string& part : parts) argv.push_back(part.data());
       Args args = ParseArgs(static_cast<int>(argv.size()), argv.data());
       args.insert(base.begin(), base.end());
-      if (mode != "status" && mode != "grip" && mode != "move" && mode != "release") throw std::invalid_argument("명령은 status, grip, move, release, quit");
+      if (mode != "status" && mode != "start" && mode != "grip" && mode != "move" && mode != "release") throw std::invalid_argument("명령은 status, start, grip, move, release, quit");
       if (!Fresh(arm)) throw std::runtime_error("팔의 상태가 새로 들어오지 않습니다. 명령하지 않았습니다. 다시 연결하세요");
       if (mode == "status") {
         PrintStatus(arm, nullptr);
         rc = 0;
       } else {
-        rc = mode == "grip" ? Grip(arm, args) : mode == "move" ? Move(arm, args) : Release(arm, args);
+        rc = mode == "start" ? GoStart(arm, args) : mode == "grip" ? Grip(arm, args) : mode == "move" ? Move(arm, args) : Release(arm, args);
       }
     } catch (const std::exception& e) {
       std::fprintf(stderr, "오류: %s\n", e.what());

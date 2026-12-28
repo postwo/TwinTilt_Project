@@ -1,5 +1,6 @@
 const PAGES = [
   { href: 'index.html', label: '라이브 트윈' },
+  { href: 'index.html?source=sim', label: '시뮬레이션' },
   { href: 'replay.html', label: '실물 기록' },
   { href: 'history.html', label: '학습 기록' },
 ];

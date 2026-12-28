@@ -27,6 +27,9 @@ export function RunDetailPanel({ run }: { run: TrainingRun }) {
           { label: '평균 에피소드 길이', value: fields.length, tone: 'mono violet' },
         ]}
       />
+      {run.record.playable && (
+        <a className="action" href={`index.html?source=sim&run=${encodeURIComponent(run.id)}`}>시뮬레이션에서 보기</a>
+      )}
       <div className="checkpoints">
         <span className="muted small">주기 평가</span>
         {run.record.evals.length === 0 && <span className="muted small">아직 없음</span>}

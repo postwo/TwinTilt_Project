@@ -26,20 +26,31 @@ REAL_GROUND_DROP_M = 0.15
 # 150 - (122 + 5 + 5) = 18 mm 아래에 있다. 표시용이다: IK 설정(IkControllerConfig.real)은 TCP를 손잡이 중심으로 본다
 REAL_TCP_BELOW_GRIP_M = 0.018
 
+# 판을 내려놓는 받침 테이블 (표시용). 높이는 판이 놓이는 자리에서 정해진다. 크기와 모양은 실물에서 재지 않았다.
+# 폭(x)은 판보다 좁게 둔다: 손잡이를 무는 손가락이 판 바로 옆에서 판 밑면보다 조금 아래까지 내려온다
+TABLE_HALF_SIZE_M = (0.14, 0.18)
+TABLE_TOP_THICKNESS_M = 0.015
+TABLE_LEG_HALF_M = 0.01
+
 # 그리퍼 몸체 메시에서 이 높이부터 아랫면까지가 은색 금속 블록이다 (메시 좌표의 z)
 GRIPPER_BLOCK_Z_M = 0.0895
 
 
 def build_mirror_model(
-    maze: Maze, mounts: dict[str, np.ndarray] | None = None
+    maze: Maze,
+    mounts: dict[str, np.ndarray] | None = None,
+    seat: np.ndarray | None = None,
 ) -> mujoco.MjModel:
     """두 팔 모델에 화면용 공(mocap)·출구 표시·대시보드 색을 더한다.
 
     mounts: 팔 → (4,4) 월드에서 본 베이스. 없으면 모델의 배치를 그대로 쓴다.
+    seat: 내려놓은 판의 위치 (3,) [m]. 주면 그 아래에 받침 테이블을 그린다.
     """
     spec = build_dual_spec(maze)
     if mounts is not None:
         _move_arms(spec, mounts)
+    if seat is not None:
+        _add_table(spec, seat)
     spec.body(BOARD_BODY).add_geom(
         name="exit_marker",
         type=mujoco.mjtGeom.mjGEOM_CYLINDER,
@@ -115,6 +126,35 @@ def _move_arms(spec: mujoco.MjSpec, mounts: dict[str, np.ndarray]) -> None:
             type=mujoco.mjtGeom.mjGEOM_CYLINDER,
             size=[0.09, half_height, 0],
             pos=[pose[0, 3], pose[1, 3], ground_z + half_height],
+            contype=0,
+            conaffinity=0,
+        )
+
+
+def _add_table(spec: mujoco.MjSpec, seat: np.ndarray) -> None:
+    """윗면이 내려놓은 판의 밑면에 닿는 테이블. 상판과 다리 네 개."""
+    floor = spec.geom("board_floor")
+    top_z = seat[2] + floor.pos[2] - floor.size[2]
+    ground_z = spec.geom("ground").pos[2]
+    half_x, half_y = TABLE_HALF_SIZE_M
+    half_top = TABLE_TOP_THICKNESS_M / 2
+    half_leg = (top_z - TABLE_TOP_THICKNESS_M - ground_z) / 2
+    parts = {"top": ((half_x, half_y, half_top), (seat[0], seat[1], top_z - half_top))}
+    for x in (-1, 1):
+        for y in (-1, 1):
+            center = (
+                seat[0] + x * (half_x - TABLE_LEG_HALF_M),
+                seat[1] + y * (half_y - TABLE_LEG_HALF_M),
+                ground_z + half_leg,
+            )
+            size = (TABLE_LEG_HALF_M, TABLE_LEG_HALF_M, half_leg)
+            parts[f"leg_{x}_{y}"] = (size, center)
+    for name, (size, center) in parts.items():
+        spec.worldbody.add_geom(
+            name=f"table_{name}",
+            type=mujoco.mjtGeom.mjGEOM_BOX,
+            size=size,
+            pos=center,
             contype=0,
             conaffinity=0,
         )
@@ -214,6 +254,14 @@ REAL_LEVEL_JOINTS_DEG = (
 )
 
 
+# 판이 받침에 놓여 있을 때, 잡으려고 내려온 두 팔의 자세 [deg] (2026-12-26 실측, arm_l, arm_r).
+# 들어 올리기 전 판의 기본 위치를 여기서 정한다: 손잡이가 두 손가락 사이에 오는 자리
+SEAT_JOINTS_DEG = (
+    (16.79, -108.60, -128.78, -31.01, 91.03, 17.27),
+    (-10.11, -69.58, 123.87, -146.17, -89.01, -12.22),
+)
+
+
 def real_mounts(maze: Maze) -> dict[str, np.ndarray]:
     """실측 배치(IkControllerConfig.real)의 두 베이스 자세. 팔 → (4,4).
 
@@ -278,13 +326,16 @@ class RealArmMirror(_Mirror):
     def __init__(self, maze: Maze) -> None:
         self._maze = maze
         self._mounts = real_mounts(maze)
-        super().__init__(build_mirror_model(maze, self._mounts))
         self._ik = twintilt_core.IkController(twintilt_core.IkControllerConfig.real())
-        self.drop = ExitDrop(maze)
-        self._ball_rgba = self.model.geom("ball").rgba  # 모델을 가리키는 배열
-        grips = [self.model.site(f"grip_{side}").pos for side in ("l", "r")]
+        grips = [build_dual_spec(maze).site(f"grip_{side}").pos for side in ("l", "r")]
         # 두 손(TCP)의 가운데. 판 좌표
         self._grip_center = np.mean(grips, axis=0) - (0, 0, REAL_TCP_BELOW_GRIP_M)
+        hands = self.hand_positions(np.radians(SEAT_JOINTS_DEG))
+        # 받침 테이블에 수평으로 내려놓은 판의 위치
+        self.seat = hands.mean(axis=0) - self._grip_center
+        super().__init__(build_mirror_model(maze, self._mounts, self.seat))
+        self.drop = ExitDrop(maze)
+        self._ball_rgba = self.model.geom("ball").rgba  # 모델을 가리키는 배열
 
     def _place(
         self,

@@ -14,10 +14,9 @@ from PIL import Image
 
 from twintilt.sim import live_twin
 from twintilt.sim.exit_drop import ExitDrop
-from twintilt.sim.fr5_mirror import push_ball_off_walls
+from twintilt.sim.fr5_mirror import SEAT_JOINTS_DEG, push_ball_off_walls
 from twintilt.sim.fr5_render import MirrorRenderer
 from twintilt.sim.live_twin import (
-    SEAT_JOINTS_DEG,
     LiveMirror,
     LiveReceiver,
     parse_message,
@@ -307,3 +306,29 @@ def test_ball_falls_through_the_exit_and_comes_back_when_placed_again(maze):
     # 출구를 빠르게 지나가면 떨어지지 않는다
     crossing = [(exit_m[0] + x, exit_m[1]) for x in (0.05, 0.02, -0.01, 0.03, 0.06)]
     assert not _drop_path(maze, crossing)[0].dropped
+
+
+def test_table_touches_seated_board_and_stays_clear_of_fingers(maze):
+    """내려놓은 판의 밑면에 닿고, 바닥까지 이어지고, 손잡이를 무는 손가락과 겹치지 않는다."""
+    mirror = LiveMirror(maze)
+    model, data = mirror.model, mirror.data
+
+    def bounds(geom_id):
+        box = model.geom_aabb[geom_id]
+        center = (
+            data.geom_xpos[geom_id] + data.geom_xmat[geom_id].reshape(3, 3) @ box[:3]
+        )
+        half = np.abs(data.geom_xmat[geom_id].reshape(3, 3)) @ box[3:]
+        return center - half, center + half
+
+    names = [model.geom(i).name for i in range(model.ngeom)]
+    table = [i for i, name in enumerate(names) if name.startswith("table_")]
+    low = np.min([bounds(i)[0] for i in table], axis=0)
+    high = np.max([bounds(i)[1] for i in table], axis=0)
+    assert high[2] == pytest.approx(bounds(names.index("board_floor"))[0][2], abs=1e-6)
+    assert low[2] == pytest.approx(model.geom("ground").pos[2], abs=1e-6)
+    for i in range(model.ngeom):
+        if "finger" in model.body(model.geom_bodyid[i]).name:
+            start, end = bounds(i)
+            assert (end < low).any() or (start > high).any(), names[i]
+    assert not model.geom_contype[table].any()

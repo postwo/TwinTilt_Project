@@ -67,6 +67,7 @@
 | - | 정책 내보내기 | Python | `scripts/export_onnx.py`, `twintilt/rl/export.py` | 라이브러리: PyTorch·SB3 정책을 ONNX로 변환. 입력 obs (B, 11), 출력 action (B, 4) |
 | 19 | 자동 평가 | Python | `scripts/evaluate.py` | 시뮬레이션 평가는 학습 환경(Python)을 그대로 쓴다 |
 | 20 | 비교 분석 | Python (노트북) | `analysis/analysis.ipynb` | 개발 효율: pandas·matplotlib |
+| - | 대시보드 | TypeScript·JavaScript (화면·서버), Python (MuJoCo 화면, 학습 실행) | `dashboard/`, `scripts/mujoco_bridge.py`, `scripts/train_job.py`, `scripts/sync_dashboard_history.py` | 라이브러리: 화면은 React. 개발 효율: 학습 환경과 학습 스크립트(Python)를 그대로 불러 쓴다. 실제 로봇은 C++ `plate_ctl`과 `run_real`을 띄워 시작·정지만 하고, 로봇 명령을 직접 보내지 않는다 |
 
 ### 1.4 C++ ↔ Python 연결 [제안]
 
@@ -304,6 +305,7 @@ git branch -d feature/cce-distance-map
 | `twintilt/` | Python 패키지: `sim/`(미로 생성기), `envs/`(Gymnasium·PettingZoo 환경, 보상, 랜덤화), `rl/`(커리큘럼, 학습 기록, MAPPO) | Python |
 | `scripts/` | Python 실행 진입점: `train_ppo.py`, `train_mappo.py`, `evaluate.py`, `export_onnx.py` | Python |
 | `tests/` | pytest 시험 (바인딩 결과 일치 시험 포함) | Python |
+| `dashboard/` | 대시보드: 화면(`src/`), 서버(`server/`), 시험(`tests/`) | TypeScript, JavaScript |
 | `ros/` | ROS 2: FR5 드라이버 버전 고정(`fr5_driver.repos`, vcstool 형식)·설치 스크립트·patch(`setup_fr5_driver.sh`, `patches/`), 실행 패키지 `twintilt_bringup`(launch). 작업공간 `ros/ws/`는 git 제외 | Bash, Python(launch) |
 | `assets/` | MuJoCo 모델(`mjcf/maze_board.xml`, `mjcf/fr5_dual.xml`, 메시) | MJCF |
 | `configs/` | 학습·환경·랜덤화·실제 로봇 설정 | YAML |

@@ -117,3 +117,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .series.other { stroke: var(--line-strong); stroke-width: 1.5; }
 .dot.accent { fill: var(--accent); }
 .dot.violet { fill: var(--violet); }
+
+/* 버튼과 버튼 모양 링크 */
+.action {
+  display: inline-flex; align-items: center; justify-content: center; font-weight: 600; text-decoration: none;
+  min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: var(--bg-deep); color: var(--ink); font-size: 13px;
+}
+.action.primary { background: var(--accent); color: var(--bg); }
+.action:disabled { opacity: 0.4; cursor: not-allowed; }

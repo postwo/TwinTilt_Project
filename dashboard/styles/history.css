@@ -6,20 +6,23 @@ h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .title-row p { font-size: 13px; }
 .data-badge { padding: 4px 12px; border: 1px solid var(--line-strong); border-radius: 999px; font-size: 12px; color: var(--soft); }
 
-.summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+/* 요약 카드와 아래 줄은 같은 4칸 격자를 써서 세로 경계를 맞춘다 */
+.summary, .history-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .panel.card { gap: 4px; }
 .card .progress { height: 6px; margin-top: 4px; }
 .active-run { font-size: 18px; font-weight: 600; }
 
-.history-row { display: flex; flex-wrap: wrap; gap: 16px; }
-.panel.curves { flex: 999 1 640px; min-width: 0; gap: 12px; }
+.panel.curves { grid-column: span 3; min-width: 0; gap: 12px; }
 .curves figure { display: flex; flex-direction: column; gap: 6px; }
 .curves figcaption { font-size: 12px; color: var(--soft); }
 .run-note { padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft); }
 .note-name { margin-right: 8px; }
 
-.panel.detail { flex: 1 1 360px; max-width: 100%; gap: 14px; }
-.run-name { font-size: 20px; font-weight: 600; }
+.panel.detail { min-width: 0; gap: 14px; }
+/* 한 칸에 상세가 들어가지 않는 폭에서는 위아래로 쌓는다 */
+@media (max-width: 1399px) { .history-row > .panel { grid-column: 1 / -1; } }
+@media (max-width: 899px) { .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.run-name { font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
 .checkpoints { display: flex; flex-direction: column; gap: 8px; }
 .checkpoint { display: flex; justify-content: space-between; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 .pager { align-self: center; }

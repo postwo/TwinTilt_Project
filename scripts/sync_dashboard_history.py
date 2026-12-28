@@ -23,8 +23,10 @@ from typing import Any
 
 import numpy as np
 
+from twintilt.envs import ENV_VERSION
 from twintilt.rl.history import load_run, load_scalars, summarize
 from twintilt.rl.logger import CONFIG_FILE, Tags
+from twintilt.rl.playback import BEST_CHECKPOINT
 from twintilt.sim.maze_model import REPO_ROOT
 
 DEFAULT_STORE = Path(
@@ -66,6 +68,8 @@ def archive_runs(runs_root: Path, store: Path) -> dict[str, Path]:
     sources: dict[str, Path] = {}
     for config in sorted(runs_root.rglob(CONFIG_FILE)):
         source = config.parent
+        if not _event_names(source):
+            continue  # 학습 기록 없이 받은 정책 (configs/sim_play.yaml)
         base = source.relative_to(runs_root).as_posix()
         run_id, n = base, 1
         while not _same_run(source, store / "logs" / run_id):
@@ -189,6 +193,14 @@ def _status(summary: dict[str, Any], source: Path | None) -> str:
     return "done" if total and summary["steps"] >= total else "stop"
 
 
+def _playable(summary: dict[str, Any], source: Path | None) -> bool:
+    """시뮬레이션 화면이 재생할 수 있는 best 정책이 runs/에 남아 있는지."""
+    if source is None or summary["envVersion"] != ENV_VERSION:
+        return False
+    best = BEST_CHECKPOINT.get(summary["algo"])
+    return best is not None and (source / "checkpoints" / best).is_file()
+
+
 def config_changes(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """시작 순서대로, 어떤 설정 값이 처음 쓰인 실행.
 
@@ -227,7 +239,11 @@ def sync(runs_root: Path, store: Path) -> dict[str, Any]:
     runs = []
     for run_id in ids:
         summary = _cached_summary(run_id, store)
-        runs.append({**summary, "status": _status(summary, sources.get(run_id))})
+        source = sources.get(run_id)
+        status = _status(summary, source)
+        runs.append(
+            {**summary, "status": status, "playable": _playable(summary, source)}
+        )
     runs.sort(key=lambda run: run["startedAt"] or 0)
     changes = config_changes(runs)
     history = {

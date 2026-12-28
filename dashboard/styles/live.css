@@ -104,7 +104,8 @@
 .panel.shadow { border-color: #4a3f66; gap: 6px; }
 
 /* 카메라 */
-.panel.camera { flex: 1 1 auto; min-height: 290px; }
+/* 왼쪽 칸이 길어도 그림 위아래에 빈칸이 생기지 않을 만큼만 늘어난다 */
+.panel.camera { flex: 1 1 auto; min-height: 290px; max-height: 360px; }
 .cam-frame {
   position: relative; flex: 1 1 auto; min-height: 184px; overflow: hidden;
   display: flex; align-items: center; justify-content: center;
@@ -137,4 +138,33 @@
 .episode.failed { color: var(--warn); }
 .episode[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
 .play { min-width: 88px; font-weight: 600; }
+.play[aria-pressed='true'] { background: var(--accent); color: var(--bg); }
+.play:disabled { opacity: 0.4; cursor: not-allowed; }
 .replay-row input[type='range'] { flex: 1 1 200px; accent-color: var(--accent); }
+
+/* 새 학습 */
+.train-form { display: flex; flex-direction: column; gap: 14px; }
+.train-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; align-items: end; }
+.train-form details { display: flex; flex-direction: column; }
+.train-form summary { cursor: pointer; font-size: 13px; color: var(--soft); }
+.train-form details .train-fields { margin: 12px 0; }
+.train-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.train-field .segmented { align-self: flex-start; }
+.train-field > :is(input, select) {
+  width: 100%; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: var(--bg-deep); color: var(--ink); font: inherit; font-size: 13px;
+}
+.train-check { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; }
+.train-check input { accent-color: var(--accent); }
+.train-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.train-job { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+
+/* 실물 실행 */
+.real-episodes { display: flex; align-items: center; gap: 8px; }
+.real-episodes input {
+  width: 72px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: var(--bg-deep); color: var(--ink); font: inherit; font-size: 13px;
+}
+.action.real-stop { min-width: 88px; background: var(--error); color: var(--bg); }
+.real-log summary { cursor: pointer; font-size: 13px; color: var(--soft); }
+.real-log pre { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

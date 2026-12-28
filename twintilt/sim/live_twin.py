@@ -27,20 +27,17 @@ from dataclasses import dataclass, replace
 import numpy as np
 import twintilt_core
 
-from twintilt.sim.fr5_mirror import REAL_LEVEL_JOINTS_DEG, RealArmMirror
+from twintilt.sim.fr5_mirror import (
+    REAL_LEVEL_JOINTS_DEG,
+    SEAT_JOINTS_DEG,
+    RealArmMirror,
+)
 from twintilt.sim.maze_model import Maze
 
 LIVE_PORT = 8766
 STALE_SEC = 1.0
 CAMERA_SOURCE = "live_camera"
 JPEG_START = b"\xff\xd8"
-
-# 판이 받침에 놓여 있을 때, 잡으려고 내려온 두 팔의 자세 [deg] (2026-12-26 실측, arm_l, arm_r).
-# 들어 올리기 전 판의 기본 위치를 여기서 정한다: 손잡이가 두 손가락 사이에 오는 자리
-SEAT_JOINTS_DEG = (
-    (16.79, -108.60, -128.78, -31.01, 91.03, 17.27),
-    (-10.11, -69.58, 123.87, -146.17, -89.01, -12.22),
-)
 
 
 @dataclass(frozen=True)
@@ -189,8 +186,6 @@ class LiveMirror(RealArmMirror):
         if status != "ok":
             raise ValueError(f"실측 배치의 IK 실패 ({status})")
         self.joints_rad = np.radians(SEAT_JOINTS_DEG)
-        center = self.hand_positions(self.joints_rad).mean(axis=0)
-        self.seat = center - self._grip_center
         self._board = (self.seat, np.eye(3))  # 위치, 회전
         self._nominal = self._hands_to_board(level, np.eye(3))
         self._offsets = self._nominal

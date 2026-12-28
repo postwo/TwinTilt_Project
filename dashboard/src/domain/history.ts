@@ -27,6 +27,8 @@ export interface RunRecord {
   smoothCoef: number | null;
   gitRev: string | null;
   status: 'run' | 'done' | 'stop';
+  /** 시뮬레이션 화면에서 볼 수 있는 best 정책이 이 PC에 있는지 */
+  playable: boolean;
 }
 
 export interface ConfigChange {
