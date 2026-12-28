@@ -126,22 +126,9 @@ FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡�
 
 ## 5. 시스템 아키텍처
 
-```mermaid
-flowchart LR
-    subgraph TRAIN["학습 (Python)"]
-        ENV["MuJoCo 환경<br/>Gymnasium · PettingZoo"] --> ALG["PPO · MAPPO"]
-        ALG --> ONNX["ONNX 정책"]
-    end
-    subgraph REAL["실물 실행 (C++)"]
-        CAM["천장 카메라<br/>공 · 판 마커"] --> OBS["관측 계산<br/>obs_builder"]
-        IMU["OpenCR IMU<br/>판 기울기"] --> OBS
-        OBS --> RUN["run_real<br/>ONNX Runtime"]
-        RUN --> IK["IK 제어기<br/>안전 기능"]
-        IK --> ARM["FR5 x 2"]
-    end
-    ONNX --> RUN
-    RUN -- "UDP" --> DASH["대시보드<br/>React · Node"]
-```
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="학습과 실물 실행의 시스템 아키텍처" width="100%" />
+</p>
 
 학습한 정책은 ONNX로 내보내고, 실물 쪽 C++ 실행 파일이 ONNX Runtime으로 추론합니다. **실물 실행에는 Python이 필요하지 않습니다.**
 
