@@ -77,8 +77,8 @@ FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡�
 </thead>
 <tbody><tr><td>작업 공간</td><td>FR5 2대가 마주 보고 미로판을 드는 실내 작업 셀, 천장 뎁스 카메라</td></tr></tbody>
 <tbody><tr><td>과제</td><td>공을 출발 칸에 놓으면 60초 안에 출구 구멍(Ø42mm)에 넣기</td></tr></tbody>
-<tbody><tr><td>제어 주기</td><td>20Hz (인식 → 판단 → 실행)</td></tr></tbody>
-<tbody><tr><td>안전</td><td>기울기 ±15° 제한, 관절 토크 감시, 비상정지 버튼 대기</td></tr></tbody>
+<tbody><tr><td>제어 주기</td><td>정책 20Hz (50ms), 로봇 명령 125Hz (8ms)</td></tr></tbody>
+<tbody><tr><td>안전</td><td>기울기 최대 ±15° 제한 (실물 실행 기본값 ±10°), 관절 토크 감시, 비상정지 버튼 대기</td></tr></tbody>
 </table>
 
 ## 2. 팀 구성 및 역할
@@ -130,9 +130,11 @@ FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡�
   <img src="docs/images/architecture.svg" alt="학습과 실물 실행의 시스템 아키텍처" width="100%" />
 </p>
 
-학습한 정책은 ONNX로 내보내고, 실물 쪽 C++ 실행 파일이 ONNX Runtime으로 추론합니다. **실물 실행에는 Python이 필요하지 않습니다.**
+학습한 정책은 ONNX로 내보내고, 실물 쪽 C++ 실행 파일 `run_real`이 ONNX Runtime으로 추론합니다. 거리맵, 관측 계산, 행동 변환은 학습과 실물이 **같은 C++ 코드**를 씁니다. `run_real` 자체에는 Python이 필요하지 않고, 대시보드의 MuJoCo 화면에만 Python을 씁니다.
 
-### 제어 한 주기
+### 제어 주기
+
+정책은 20Hz로 목표 기울기를 정하고, 로봇 명령은 125Hz로 보냅니다. 두 주기는 `run_real` 안에서 함께 돌아갑니다.
 
 ```mermaid
 sequenceDiagram
@@ -141,15 +143,17 @@ sequenceDiagram
     participant R as run_real
     participant P as 정책 (ONNX)
     participant A as FR5 두 대
-    loop 20Hz
+    loop 50ms마다 (20Hz)
         C->>R: 공 위치
         I->>R: 판 기울기
-        R->>R: 칼만 필터 · 관측 11차원
-        R->>P: 관측
+        R->>P: 관측 11차원
         P-->>R: 행동 4개 (-1 ~ 1)
-        R->>R: 기울기 변화량 · IK · 안전 확인
-        R->>A: ServoJ 명령
+        R->>R: 목표 기울기 갱신
+    end
+    loop 8ms마다 (125Hz)
         A-->>R: 관절 상태 · 토크
+        R->>R: 안전 확인 · IK
+        R->>A: ServoJ 명령
     end
 ```
 
@@ -161,7 +165,7 @@ sequenceDiagram
 </thead>
 <tbody><tr><td>매니퓰레이터</td><td>FAIRINO FR5 2대</td></tr></tbody>
 <tbody><tr><td>그리퍼</td><td>DH-Robotics PGEA-100-40-O 2개</td></tr></tbody>
-<tbody><tr><td>카메라</td><td>Intel RealSense D435 (천장, 공 추적), 측면 웹캠</td></tr></tbody>
+<tbody><tr><td>카메라</td><td>Intel RealSense D435 (천장, 공 추적), 측면 웹캠 (녹화)</td></tr></tbody>
 <tbody><tr><td>미로판</td><td>좌우 손잡이 2개 (3.7×3.7cm, 높이 1cm), ArUco 마커 4개</td></tr></tbody>
 <tbody><tr><td>센서</td><td>OpenCR 보드 IMU (판 아래, 기울기 측정)</td></tr></tbody>
 <tbody><tr><td>공</td><td>탁구공 (지름 40mm, 2.7g)</td></tr></tbody>
@@ -170,7 +174,7 @@ sequenceDiagram
 
 ## 7. 강화학습 설계
 
-두 방식은 **같은 환경, 같은 관측, 같은 보상**을 쓰고 행동을 나누는 방법만 다릅니다.
+두 방식은 **같은 환경, 같은 관측, 같은 보상**을 쓰고, 정책을 나누는 방법과 critic 입력이 다릅니다.
 
 <table>
 <thead>
@@ -178,11 +182,11 @@ sequenceDiagram
 </thead>
 <tbody><tr><td>정책 수</td><td>1개</td><td>팔마다 1개 (<code>arm_l</code>, <code>arm_r</code>)</td></tr></tbody>
 <tbody><tr><td>행동</td><td>4차원 (두 팔의 손잡이 높이 · 손목 회전 변화량)</td><td>팔마다 2차원</td></tr></tbody>
-<tbody><tr><td>critic</td><td>정책과 같은 관측</td><td>두 팔의 관측 · 행동 전체를 보는 중앙 critic</td></tr></tbody>
+<tbody><tr><td>critic</td><td>정책과 같은 관측</td><td>관측 11차원에 두 팔의 직전 행동 4차원을 더한 중앙 critic</td></tr></tbody>
 <tbody><tr><td>도구</td><td>Stable-Baselines3</td><td>PettingZoo + 직접 구현</td></tr></tbody>
 </table>
 
-- **관측 (11차원)** : 공 위치 · 속도, 판 기울기 · 각속도, 다음 경유점 방향, 출구까지의 BFS 경로 거리 ([`docs/obs_spec.md`](docs/obs_spec.md))
+- **관측 (11차원)** : 공 위치 · 속도, 판 기울기 · 각속도, 다음 경유점 방향, 출구까지의 최단 경로 거리(거리맵) ([`docs/obs_spec.md`](docs/obs_spec.md))
 - **보상** : 경로 거리 감소량 − 시간 감점 − 기울기 변화 감점, 성공 +100, 시간 초과 −10
 - **커리큘럼** : 벽 없는 판 → L자 경로 → 실제 미로 → 무작위 미로
 - **도메인 랜덤화** : 공 질량 ±20%, 마찰 0.5\~1.5배, 관측 지연 0\~50ms, 카메라 노이즈 ±2mm, 판 응답 지연 0\~100ms
@@ -311,7 +315,7 @@ TwinTilt/
 ├── configs/       # 학습 · 환경 · 실물 설정 (yaml)
 ├── assets/        # MuJoCo 모델 (MJCF)
 ├── dashboard/     # React · TypeScript 화면, Node 서버
-├── ros/           # FR5 ROS 2 드라이버 설치 · launch
+├── ros/           # FR5 ROS 2 드라이버 설치 · launch (상태 확인용)
 ├── firmware/      # OpenCR IMU 펌웨어
 ├── hardware/      # ArUco 마커
 ├── analysis/      # 비교 분석 노트북, 그래프
@@ -325,6 +329,7 @@ TwinTilt/
 
 <p>
   <img alt="FAIRINO FR5" src="https://img.shields.io/badge/FAIRINO%20FR5-0085CA?style=for-the-badge" />
+  <img alt="Fairino C++ SDK" src="https://img.shields.io/badge/Fairino%20C%2B%2B%20SDK-555555?style=for-the-badge" />
   <img alt="ROS 2 Humble" src="https://img.shields.io/badge/ROS%202-Humble-22314E?style=for-the-badge&logo=ros&logoColor=white" />
   <img alt="RealSense D435" src="https://img.shields.io/badge/RealSense%20D435-0071C5?style=for-the-badge&logo=intel&logoColor=white" />
   <img alt="OpenCR" src="https://img.shields.io/badge/OpenCR%20IMU-555555?style=for-the-badge" />
@@ -360,7 +365,7 @@ sudo apt install -y cmake g++ libeigen3-dev libgtest-dev libopencv-dev libopencv
 
 # Python 3.10 venv + 설치 (C++ 확장 포함)
 python3.10 -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev]"            # PPO 학습은 ".[dev,sb3]", ONNX 내보내기는 ".[dev,export]"
+pip install -e ".[dev,sb3,export]"   # sb3: PPO 학습, export: ONNX 내보내기
 
 # ONNX Runtime C++ 배포판
 mkdir -p third_party && curl -sSL https://github.com/microsoft/onnxruntime/releases/download/v1.23.2/onnxruntime-linux-x64-1.23.2.tgz | tar xz -C third_party
@@ -371,8 +376,8 @@ ctest --test-dir build
 python -m pytest -q tests
 
 # 학습 · 평가
-python scripts/train_ppo.py   --config configs/ppo.yaml   --seed 0
-python scripts/train_mappo.py --config configs/mappo.yaml --seed 0
+python scripts/train_ppo.py   --curriculum --randomize --seed 0 --exp-id ppo-curriculum
+python scripts/train_mappo.py --curriculum --randomize --seed 0 --exp-id mappo-curriculum
 python scripts/evaluate.py --exp ppo-curriculum mappo-curriculum
 
 # 대시보드 (http://127.0.0.1:8080/)
@@ -383,9 +388,27 @@ cd dashboard && npm ci && npm run dev
 
 > ⚠️ 실제 로봇이 움직입니다. **비상정지 버튼을 반드시 대기**하세요.
 
+`run_real`과 `plate_ctl`은 Fairino C++ SDK가 있어야 빌드됩니다. SDK는 저장소에 없으므로 따로 받아 경로를 지정합니다.
+
 ```bash
-./build/core/apps/run_real plan --policy <경로>.onnx                # 움직이지 않음: 정책 · 설정 · IK 확인
-./build/core/apps/run_real go --policy <경로>.onnx --episodes 10
+cmake -S . -B build -DFAIRINO_SDK_DIR=<SDK 폴더> && cmake --build build -j
+
+# 1. 판 잡고 50mm 들기 (두 팔은 초기 자세, 판은 받침 위. move는 한 번에 40mm까지라 두 번 나눔)
+./build/core/apps/plate_ctl grip
+./build/core/apps/plate_ctl move --dz-mm 25
+./build/core/apps/plate_ctl move --dz-mm 25
+
+# 2. 움직이지 않고 정책 · 설정 · IK 확인
+./build/core/apps/run_real plan --policy <경로>.onnx
+
+# 3. 실행 (관문 3 조건. 수평 보정값은 장비마다 다시 재야 합니다)
+./build/core/apps/run_real go --policy <경로>.onnx --episodes 10 \
+    --action-scale 0.45 --level-pitch-deg 1.2 --level-roll-deg 1.6
+
+# 4. 판 내려놓기
+./build/core/apps/plate_ctl move --dz-mm -25
+./build/core/apps/plate_ctl move --dz-mm -25
+./build/core/apps/plate_ctl release
 ```
 
 학습한 정책 파일은 [릴리즈](https://github.com/postwo/TwinTilt_Project/releases)에 있습니다. 카메라 보정, ROS 2 드라이버 등 나머지 명령은 [이전 README](docs/README.md#실행)를 보세요.
