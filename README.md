@@ -78,7 +78,7 @@ FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡�
 <tbody><tr><td>작업 공간</td><td>FR5 2대가 마주 보고 미로판을 드는 실내 작업 셀, 천장 뎁스 카메라</td></tr></tbody>
 <tbody><tr><td>과제</td><td>공을 출발 칸에 놓으면 60초 안에 출구 구멍(Ø42mm)에 넣기</td></tr></tbody>
 <tbody><tr><td>제어 주기</td><td>20Hz (인식 → 판단 → 실행)</td></tr></tbody>
-<tbody><tr><td>안전</td><td>기울기 ±15° 제한, 손목 토크 감시, 비상정지 버튼 대기</td></tr></tbody>
+<tbody><tr><td>안전</td><td>기울기 ±15° 제한, 관절 토크 감시, 비상정지 버튼 대기</td></tr></tbody>
 </table>
 
 ## 2. 팀 구성 및 역할
@@ -108,7 +108,7 @@ FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡�
 <tbody><tr><td>7. 복귀</td><td>판을 수평으로 되돌리고 결과를 저장한 뒤 다음 시도를 준비한다.</td></tr></tbody>
 </table>
 
-**이상 상황** : 공을 0.5초 이상 놓치면 판을 수평으로 되돌리고, 그리퍼 이탈 · 통신 끊김 · 토크 한계 초과 시에는 두 팔을 그 자리에서 정지합니다.
+**이상 상황** : 공을 0.5초 이상 놓치면 판을 수평으로 되돌리고, 로봇 오류 · 파지 풀림 · 센서 끊김 · 토크 한계 초과 시에는 두 팔을 그 자리에서 정지합니다.
 
 ## 4. 목표와 평가 지표
 
@@ -137,11 +137,13 @@ FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡�
 ```mermaid
 sequenceDiagram
     participant C as 카메라
+    participant I as IMU
     participant R as run_real
     participant P as 정책 (ONNX)
     participant A as FR5 두 대
     loop 20Hz
         C->>R: 공 위치
+        I->>R: 판 기울기
         R->>R: 칼만 필터 · 관측 11차원
         R->>P: 관측
         P-->>R: 행동 4개 (-1 ~ 1)
@@ -183,7 +185,7 @@ sequenceDiagram
 - **관측 (11차원)** : 공 위치 · 속도, 판 기울기 · 각속도, 다음 경유점 방향, 출구까지의 BFS 경로 거리 ([`docs/obs_spec.md`](docs/obs_spec.md))
 - **보상** : 경로 거리 감소량 − 시간 감점 − 기울기 변화 감점, 성공 +100, 시간 초과 −10
 - **커리큘럼** : 벽 없는 판 → L자 경로 → 실제 미로 → 무작위 미로
-- **도메인 랜덤화** : 공 질량 ±20%, 마찰 0.5~1.5배, 관측 지연 0~50ms, 카메라 노이즈 ±2mm, 판 응답 지연
+- **도메인 랜덤화** : 공 질량 ±20%, 마찰 0.5\~1.5배, 관측 지연 0\~50ms, 카메라 노이즈 ±2mm, 판 응답 지연 0\~100ms
 
 ## 8. 핵심 기술과 문제 해결
 
@@ -191,10 +193,10 @@ sequenceDiagram
 <thead>
 <tr><th align="left">문제</th><th align="left">원인</th><th align="left">해결</th></tr>
 </thead>
-<tbody><tr><td>MAPPO 4단계 성공률이 학습 시드에 따라 52~97%로 갈림</td><td>일부 시드의 학습이 4단계에서 멈춤</td><td>엔트로피 계수 0.0 → 0.005. 시드 6개 평균 75.3% → 98.0% (시뮬레이션)</td></tr></tbody>
+<tbody><tr><td>MAPPO 4단계 성공률이 학습 시드에 따라 52\~97%로 갈림</td><td>일부 시드의 학습이 4단계에서 멈춤</td><td>엔트로피 계수 0.0 → 0.005. 시드 6개 평균 75.3% → 98.0% (시뮬레이션)</td></tr></tbody>
 <tbody><tr><td>일부 설정에서 정책이 판을 거의 움직이지 않고 4단계 0%</td><td>행동이 [-1, 1]을 벗어나 잘림 (두 팔이 상쇄한 것으로 추정)</td><td>MAPPO 손실에 범위 초과 감점 추가</td></tr></tbody>
 <tbody><tr><td>best 체크포인트의 성공률이 실제보다 높게 보임</td><td>적은 평가 횟수에서 최댓값을 고름</td><td>선택 평가를 50회로 늘리고, 선택용과 보고용 미로를 분리</td></tr></tbody>
-<tbody><tr><td>주행을 반복하면 판이 roll로 밀림</td><td>공을 꺼낼 때 판을 누르는 힘</td><td>판을 누르지 않고, 정한 횟수마다 다시 잡기 (우회)</td></tr></tbody>
+<tbody><tr><td>실물 시험을 반복하면 판이 roll 방향으로 밀림</td><td>공을 꺼낼 때 판을 누르는 힘</td><td>판을 누르지 않고, 정한 횟수마다 다시 잡기 (우회)</td></tr></tbody>
 <tbody><tr><td>IMU 영점이 판을 든 높이에 따라 바뀜</td><td>원인 일부 미확인</td><td>판을 20mm 이상 든 상태에서만 영점을 잡도록 코드로 강제 (우회)</td></tr></tbody>
 <tbody><tr><td>IMU로는 판의 중력 기준 수평을 알 수 없음</td><td>센서가 판에 약 2° 기울어 붙어 있음</td><td>수평계를 180° 돌려 두 번 재서 보정값 결정</td></tr></tbody>
 </table>
@@ -232,7 +234,7 @@ React · TypeScript 화면과 Node 서버로 만들었습니다.
 
 <p align="center"><img src="analysis/figures/gate3_real.png" alt="실물 100회 결과" width="100%" /></p>
 
-### 시뮬레이션 (시드 6개 평균, 랜덤화 켬)
+### 시뮬레이션 (시드 6개 평균, 랜덤화 켬, 행동 크기 1.0)
 
 <table>
 <thead>
@@ -244,17 +246,18 @@ React · TypeScript 화면과 Node 서버로 만들었습니다.
 
 ### 추가 검증
 
-- **다른 출발점 (재학습 없음, 실물)** : 두 지점에서 80회 중 79회 성공
+- **다른 출발점 (재학습 없음, 실물)** : 두 지점에서 80회 중 79회 성공 (손이나 도구가 공에 닿은 묶음은 빼고 다시 시험)
 - **PID 경로 추종 제어기 (실물, 원래 입구)** : 20회 중 19회 성공, 성공 평균 13.9초
 
 <p align="center"><img src="analysis/figures/extra_start_trajectories.png" alt="다른 출발점의 실물 공 이동 경로" width="100%" /></p>
 
 ### 읽을 때 주의할 점
 
-- 실물은 미로 하나, 원래 입구 하나에서 정책마다 시드 하나로 시험했습니다. 알고리즘 일반의 비교가 아닙니다.
-- MAPPO는 행동 평균 감점이 PPO의 약 2배로 걸려, 판 움직임 차이를 방식의 효과라고만 말할 수 없습니다.
+- 실물 100회 시험은 미로 하나, 출발 위치 하나에서 정책마다 시드 하나로 했습니다. 알고리즘 일반의 비교가 아닙니다.
+- 위 시뮬레이션 값은 행동 크기 1.0 기준입니다. 실물과 같은 0.45에서는 처음 보는 미로 성공률이 PPO 75.0%, MAPPO 71.5%였습니다.
+- 두 방식의 감점 계수는 같지만 MAPPO에는 실제로 약 2배의 감점이 적용됐습니다. 따라서 판 움직임의 차이를 학습 방식의 효과로만 볼 수 없습니다.
 - 실물 시험에서 그리퍼 안의 판 밀림(roll)은 PPO 묶음에서 더 빨랐습니다.
-- PID도 이 과제를 풀었습니다. 강화학습 정책이 나았던 점은 도달 속도입니다.
+- PID 제어기도 이 과제를 풀 수 있었습니다. 실물에서 강화학습 정책이 앞선 점은 도달 시간(3.0\~3.4초 단축)과 성공 횟수입니다.
 
 자세한 조건 : [관문 3 실물 시험](docs/tests/gate3.md) · [추가 검증](docs/tests/extra_verification.md) · [비교 분석 노트북](analysis/analysis.ipynb)
 
@@ -396,7 +399,7 @@ cd dashboard && npm ci && npm run dev
 <tbody><tr><td><a href="docs/README.md">이전 README</a></td><td>개발 중에 쓰던 README</td></tr></tbody>
 <tbody><tr><td><a href="docs/obs_spec.md">관측 명세</a></td><td>좌표계, 관측 · 행동 · 미로 데이터 형식</td></tr></tbody>
 <tbody><tr><td><a href="docs/experiments">실험 기록</a></td><td>커리큘럼, 도메인 랜덤화, 환경 v3 실험</td></tr></tbody>
-<tbody><tr><td><a href="docs/tests">시험 기록</a></td><td>관문 1~3, 추가 검증</td></tr></tbody>
+<tbody><tr><td><a href="docs/tests">시험 기록</a></td><td>관문 1\~3, 추가 검증</td></tr></tbody>
 <tbody><tr><td><a href="docs/troubleshooting">트러블슈팅</a></td><td>문제, 원인, 해결 기록</td></tr></tbody>
 <tbody><tr><td><a href="CONVENTIONS.md">협업 컨벤션</a> · <a href="COMMIT_RULES.md">커밋 규칙</a></td><td>코드 · 커밋 · 브랜치 규칙</td></tr></tbody>
 </table>
