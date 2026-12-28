@@ -12,6 +12,14 @@ FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡�
 
 <table>
 <thead>
+<tr><th align="center">PPO · 단일 정책</th><th align="center">MAPPO · 멀티에이전트</th></tr>
+</thead>
+<tbody><tr><td align="center"><a href="https://youtu.be/iGNdJm7RfVk"><img src="https://img.youtube.com/vi/iGNdJm7RfVk/maxresdefault.jpg" alt="PPO 실물 시연 영상" width="100%" /></a></td><td align="center"><a href="https://youtu.be/vB1hF7dSvxk"><img src="https://img.youtube.com/vi/vB1hF7dSvxk/maxresdefault.jpg" alt="MAPPO 실물 시연 영상" width="100%" /></a></td></tr></tbody>
+<tbody><tr><td align="center"><a href="https://youtu.be/iGNdJm7RfVk">▶ PPO 시연 영상</a></td><td align="center"><a href="https://youtu.be/vB1hF7dSvxk">▶ MAPPO 시연 영상</a></td></tr></tbody>
+</table>
+
+<table>
+<thead>
 <tr><th align="center">미로판 실물</th><th align="center">MuJoCo 모델</th><th align="center">학습한 정책 (관문 1)</th></tr>
 </thead>
 <tbody><tr><td align="center"><img src="docs/maze_board.jpg" alt="미로판 실물" width="100%" /></td><td align="center"><img src="docs/maze_sim_tilted.png" alt="기울인 MuJoCo 미로판" width="100%" /></td><td align="center"><img src="analysis/figures/gate1_episode.gif" alt="시뮬레이션 주행" width="100%" /></td></tr></tbody>
