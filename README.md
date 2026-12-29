@@ -11,7 +11,7 @@
 FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡이를 하나씩 잡고, 함께 움직여 X축과 Y축 기울기를 만듭니다. 제어 정책은 MuJoCo 시뮬레이션에서 학습한 뒤 추가 학습 없이 실제 로봇에서 실행하며(Sim2Real), **단일 정책(PPO)** 과 **멀티에이전트 협동 정책(MAPPO)** 을 같은 조건에서 비교합니다.
 
 <p align="center">
-  <a href="https://youtu.be/QFnd04TbSF4"><img src="https://img.youtube.com/vi/QFnd04TbSF4/hqdefault.jpg" alt="TwinTilt 최종 시연 영상" width="70%" /></a><br>
+  <a href="https://youtu.be/QFnd04TbSF4"><img src="docs/images/demo.gif" alt="두 로봇팔이 미로판을 기울여 공을 출구로 보내는 실물 시연" width="100%" /></a><br>
   <a href="https://youtu.be/QFnd04TbSF4">▶ TwinTilt 최종 시연 영상</a>
 </p>
 
