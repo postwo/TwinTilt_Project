@@ -4,19 +4,16 @@
 
 </div>
 
-**프로젝트 기간 · 2026년 12월 9일 ~ 2026년 12월 31일** (2명)
+**프로젝트 기간 · 2026년 12월 9일 ~ 2026년 12월 27일** (2명)
 
 > **두 로봇팔이 미로판을 함께 들고 기울여, 공을 출구까지 굴려 보냅니다.**
 
 FAIRINO FR5 매니퓰레이터 2대가 미로판의 왼쪽 · 오른쪽 손잡이를 하나씩 잡고, 함께 움직여 X축과 Y축 기울기를 만듭니다. 제어 정책은 MuJoCo 시뮬레이션에서 학습한 뒤 추가 학습 없이 실제 로봇에서 실행하며(Sim2Real), **단일 정책(PPO)** 과 **멀티에이전트 협동 정책(MAPPO)** 을 같은 조건에서 비교합니다.
 
-<table>
-<thead>
-<tr><th align="center">PPO · 단일 정책</th><th align="center">MAPPO · 멀티에이전트</th></tr>
-</thead>
-<tbody><tr><td align="center"><a href="https://youtu.be/iGNdJm7RfVk"><img src="https://img.youtube.com/vi/iGNdJm7RfVk/maxresdefault.jpg" alt="PPO 실물 시연 영상" width="100%" /></a></td><td align="center"><a href="https://youtu.be/vB1hF7dSvxk"><img src="https://img.youtube.com/vi/vB1hF7dSvxk/maxresdefault.jpg" alt="MAPPO 실물 시연 영상" width="100%" /></a></td></tr></tbody>
-<tbody><tr><td align="center"><a href="https://youtu.be/iGNdJm7RfVk">▶ PPO 시연 영상</a></td><td align="center"><a href="https://youtu.be/vB1hF7dSvxk">▶ MAPPO 시연 영상</a></td></tr></tbody>
-</table>
+<p align="center">
+  <a href="https://youtu.be/QFnd04TbSF4"><img src="https://img.youtube.com/vi/QFnd04TbSF4/hqdefault.jpg" alt="TwinTilt 최종 시연 영상" width="70%" /></a><br>
+  <a href="https://youtu.be/QFnd04TbSF4">▶ TwinTilt 최종 시연 영상</a>
+</p>
 
 <table>
 <thead>
@@ -292,7 +289,7 @@ gantt
     미로판 · 손잡이 제작       :2026-12-11, 2026-12-19
     실제 로봇 이식 · 실험      :2026-12-24, 2026-12-28
     section 마무리
-    비교 분석 · 데모 · 발표    :2026-12-28, 2027-01-01
+    비교 분석 · 데모 · 발표    :2026-12-24, 2026-12-28
 ```
 
 <table>
@@ -302,7 +299,7 @@ gantt
 <tbody><tr><td>관문 1</td><td>벽 없는 판에서 성공</td><td><a href="https://github.com/postwo/TwinTilt_Project/releases/tag/v0.1.0">v0.1.0</a></td></tr></tbody>
 <tbody><tr><td>관문 2</td><td>시뮬레이션 성공률 90%</td><td><a href="https://github.com/postwo/TwinTilt_Project/releases/tag/v0.2.0">v0.2.0</a></td></tr></tbody>
 <tbody><tr><td>관문 3</td><td>실물 성공률 70%</td><td><a href="https://github.com/postwo/TwinTilt_Project/releases/tag/v0.3.0">v0.3.0</a></td></tr></tbody>
-<tbody><tr><td>최종</td><td>제출본 (12.31 예정)</td><td>v1.0.0 예정</td></tr></tbody>
+<tbody><tr><td>최종</td><td>프로젝트 완료 (12.27)</td><td>v1.0.0 예정</td></tr></tbody>
 </table>
 
 ## 13. 소스 구성
